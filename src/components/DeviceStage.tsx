@@ -27,7 +27,53 @@ function outerPerWidth(kind: Kind, ratio: number) {
   return { w: 1, h: ratio };
 }
 
-export function DeviceStage({ scene, format }: { scene: Scene; format: OutputFormat }) {
+const today = new Date();
+const lockDate = today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** The phone's lock screen on top of the wallpaper, to check the verse clears the clock. Preview only. */
+function LockScreen({ w }: { w: number }) {
+  return (
+    <div aria-hidden className="absolute inset-0 pointer-events-none text-white select-none animate-[pop_220ms_var(--ease-calm)]" style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+      <div className="absolute inset-x-0 text-center" style={{ top: w * 0.17 }}>
+        <div style={{ fontSize: w * 0.05, fontWeight: 500, opacity: 0.9 }}>{lockDate}</div>
+        <div style={{ fontSize: w * 0.24, fontWeight: 600, lineHeight: 1, letterSpacing: '-0.02em', opacity: 0.92 }}>9:41</div>
+      </div>
+      {[0.1, 0.9].map(x => (
+        <div
+          key={x}
+          className="absolute rounded-full bg-black/35 backdrop-blur-sm"
+          style={{ width: w * 0.13, height: w * 0.13, left: `calc(${x * 100}% - ${w * 0.065}px)`, bottom: w * 0.1 }}
+        />
+      ))}
+      <div className="absolute left-1/2 -translate-x-1/2 rounded-full bg-white/85" style={{ width: w * 0.35, height: w * 0.012, bottom: w * 0.03 }} />
+    </div>
+  );
+}
+
+/** A menu bar and dock on top of the wallpaper, to check nothing important hides behind them. Preview only. */
+function DesktopUi({ w }: { w: number }) {
+  const bar = Math.max(8, w * 0.018);
+  return (
+    <div aria-hidden className="absolute inset-0 pointer-events-none select-none animate-[pop_220ms_var(--ease-calm)]">
+      <div className="absolute inset-x-0 top-0 bg-black/30 backdrop-blur-sm flex items-center gap-[1.2%] px-[1%]" style={{ height: bar }}>
+        {[0.9, 2.2, 1.4, 1.6, 1.2].map((len, i) => (
+          <span key={i} className="rounded-full bg-white/70" style={{ width: bar * len, height: bar * 0.3 }} />
+        ))}
+        <span className="ms-auto rounded-full bg-white/70" style={{ width: bar * 2.6, height: bar * 0.3 }} />
+      </div>
+      <div
+        className="absolute left-1/2 -translate-x-1/2 flex items-center bg-white/20 backdrop-blur-md ring-1 ring-white/20"
+        style={{ bottom: w * 0.008, height: w * 0.05, padding: w * 0.006, gap: w * 0.006, borderRadius: w * 0.014 }}
+      >
+        {Array.from({ length: 8 }, (_, i) => (
+          <span key={i} className="h-full aspect-square bg-white/35" style={{ borderRadius: w * 0.009 }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Scene; format: OutputFormat; showScreenUi?: boolean }) {
   const areaRef = useRef<HTMLDivElement>(null);
   const [screenW, setScreenW] = useState(0);
   const kind = frameKind(format);
@@ -59,13 +105,10 @@ export function DeviceStage({ scene, format }: { scene: Scene; format: OutputFor
           className="relative bg-[#0b0a09] ring-1 ring-fg/10 shadow-[0_24px_64px_rgba(0,0,0,0.5)] animate-[settle_400ms_var(--ease-calm)]"
           style={{ padding: w * PHONE.bezel, borderRadius: w * (PHONE.radius + PHONE.bezel) }}
         >
-          <WallpaperCanvas
-            scene={scene}
-            width={w}
-            height={h}
-            label={label}
-            style={{ borderRadius: w * PHONE.radius }}
-          />
+          <div className="relative overflow-hidden" style={{ borderRadius: w * PHONE.radius }}>
+            <WallpaperCanvas scene={scene} width={w} height={h} label={label} />
+            {showScreenUi && <LockScreen w={w} />}
+          </div>
           <div
             aria-hidden
             className="absolute left-1/2 -translate-x-1/2 rounded-full bg-black"
@@ -87,7 +130,10 @@ export function DeviceStage({ scene, format }: { scene: Scene; format: OutputFor
               borderRadius: Math.max(6, w * 0.01),
             }}
           >
-            <WallpaperCanvas scene={scene} width={w} height={h} label={label} style={{ borderRadius: 2 }} />
+            <div className="relative overflow-hidden" style={{ borderRadius: 2 }}>
+              <WallpaperCanvas scene={scene} width={w} height={h} label={label} />
+              {showScreenUi && <DesktopUi w={w} />}
+            </div>
           </div>
           <div
             aria-hidden

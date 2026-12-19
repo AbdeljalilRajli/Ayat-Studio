@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { Ban, ImagePlus, PenLine, X } from 'lucide-react';
-import { verses } from '../data/verses';
+import { Ban, ImagePlus, X } from 'lucide-react';
 import { patterns } from '../data/patterns';
 import { gradients } from '../data/gradients';
 import { textGradients } from '../data/textGradients';
 import { borderTypes } from '../data/borders';
 import { fontFamilies, fontStack, type FontFamily } from '../data/fonts';
 import { drawBorder } from '../render/borders';
+import { getFormat } from '../data/formats';
 import { currentVerse, type TextColor, type WallpaperSettings } from '../state/settings';
 import { ColorPicker } from './ColorPicker';
+import { VersePicker, VerseRef } from './VersePicker';
+import { LooksSection } from './LooksSection';
 import { Field, Section, Segmented, Slider, Switch, Tile } from './ui';
 
 interface ControlPanelProps {
@@ -17,21 +19,6 @@ interface ControlPanelProps {
 }
 
 const ICON = { className: 'size-4', strokeWidth: 1.5 } as const;
-
-/** The signature: verse references carry the end-of-verse marker, as in a mushaf. */
-export function VerseRef({ surah, reference }: { surah: string; reference: string }) {
-  return (
-    <span className="inline-flex items-baseline gap-1.5">
-      <span>{surah}</span>
-      {reference && (
-        <>
-          <span lang="ar" aria-hidden className="font-quran text-gold/80 text-sm leading-none">۝</span>
-          <span className="font-mono tabular-nums">{reference}</span>
-        </>
-      )}
-    </span>
-  );
-}
 
 function Wordmark() {
   return (
@@ -42,83 +29,6 @@ function Wordmark() {
       </svg>
       <span className="text-base font-medium text-fg whitespace-nowrap">Ayat Studio</span>
     </div>
-  );
-}
-
-// ---------------------------------------------------------------- verse
-
-function VersePicker({ settings, onChange }: ControlPanelProps) {
-  const listRef = useRef<HTMLDivElement>(null);
-  const isCustom = settings.verseId === 'custom';
-  const custom = settings.customVerse;
-  const setCustom = (patch: Partial<typeof custom>) => onChange({ customVerse: { ...custom, ...patch } });
-
-  // Keep the selected verse in view when the panel opens.
-  useEffect(() => {
-    listRef.current?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest' });
-  }, []);
-
-  const row = (selected: boolean) =>
-    `relative w-full text-start px-3 py-2 rounded-lg transition-colors duration-150 ease-calm ${selected ? 'bg-ink-700' : 'hover:bg-ink-800'}`;
-
-  return (
-    <>
-      <div
-        ref={listRef}
-        role="radiogroup"
-        aria-label="Verse"
-        className="flex flex-col gap-0.5 max-h-64 overflow-y-auto p-1 -mx-1 rounded-xl bg-ink-850 ring-1 ring-fg/8"
-      >
-        {verses.map(v => {
-          const selected = settings.verseId === v.id;
-          return (
-            <button key={v.id} type="button" role="radio" aria-checked={selected} onClick={() => onChange({ verseId: v.id })} className={row(selected)}>
-              {selected && <span aria-hidden className="absolute start-0 top-2 bottom-2 w-0.5 rounded-full bg-gold" />}
-              <span lang="ar" dir="rtl" className="block font-quran text-lg leading-8 text-fg truncate">{v.arabic}</span>
-              <span className="block text-xs text-fg-3"><VerseRef surah={v.surah} reference={v.reference} /></span>
-            </button>
-          );
-        })}
-        <button type="button" role="radio" aria-checked={isCustom} onClick={() => onChange({ verseId: 'custom' })} className={`${row(isCustom)} flex items-center gap-2 h-10 text-[13px] ${isCustom ? 'text-fg' : 'text-fg-2'}`}>
-          {isCustom && <span aria-hidden className="absolute start-0 top-2 bottom-2 w-0.5 rounded-full bg-gold" />}
-          <PenLine {...ICON} className="size-4 text-fg-3" />
-          Your own text
-        </button>
-      </div>
-
-      {isCustom && (
-        <div className="flex flex-col gap-3">
-          <Field label="Arabic" htmlFor="custom-arabic">
-            <textarea
-              id="custom-arabic"
-              lang="ar"
-              dir="rtl"
-              rows={3}
-              value={custom.arabic}
-              onChange={e => setCustom({ arabic: e.target.value })}
-              className="w-full px-3 py-2 rounded-[10px] bg-ink-800 ring-1 ring-fg/8 font-quran text-lg leading-8 text-fg resize-none focus:outline-none focus:ring-gold/60"
-            />
-          </Field>
-          <Field label="Translation" htmlFor="custom-translation">
-            <textarea
-              id="custom-translation"
-              rows={2}
-              value={custom.translation}
-              onChange={e => setCustom({ translation: e.target.value })}
-              className="w-full px-3 py-2 rounded-[10px] bg-ink-800 ring-1 ring-fg/8 text-[13px] text-fg resize-none focus:outline-none focus:ring-gold/60"
-            />
-          </Field>
-          <div className="grid grid-cols-[1fr_96px] gap-2">
-            <Field label="Source" htmlFor="custom-surah">
-              <input id="custom-surah" value={custom.surah} onChange={e => setCustom({ surah: e.target.value })} className="h-9 px-3 rounded-[10px] bg-ink-800 ring-1 ring-fg/8 text-[13px] text-fg focus:outline-none focus:ring-gold/60" />
-            </Field>
-            <Field label="Reference" htmlFor="custom-ref">
-              <input id="custom-ref" value={custom.reference} placeholder="2:255" onChange={e => setCustom({ reference: e.target.value })} className="h-9 px-3 rounded-[10px] bg-ink-800 ring-1 ring-fg/8 font-mono text-xs text-fg placeholder:text-fg-3 focus:outline-none focus:ring-gold/60" />
-            </Field>
-          </div>
-        </div>
-      )}
-    </>
   );
 }
 
@@ -152,6 +62,13 @@ function BackgroundControls({ settings, onChange }: ControlPanelProps) {
         </label>
       )}
 
+      {settings.backgroundImage && (
+        <>
+          <Slider id="image-blur" label="Blur" min={0} max={40} value={settings.imageBlur} onChange={v => onChange({ imageBlur: v })} />
+          <Slider id="image-dim" label="Dim" unit="%" min={0} max={80} value={settings.imageDim} onChange={v => onChange({ imageDim: v })} />
+        </>
+      )}
+
       {!settings.backgroundImage && (
         <>
           <Segmented
@@ -179,6 +96,7 @@ function BackgroundControls({ settings, onChange }: ControlPanelProps) {
           )}
         </>
       )}
+      <Slider id="grain" label="Grain" unit="%" min={0} max={100} value={settings.grain} onChange={v => onChange({ grain: v })} />
     </>
   );
 }
@@ -213,6 +131,8 @@ function PatternControls({ settings, onChange }: ControlPanelProps) {
         <>
           <p className="-mt-2 text-xs text-fg-3">{pattern.name}</p>
           <Slider id="pattern-opacity" label="Intensity" unit="%" min={0} max={100} value={settings.patternOpacity} onChange={v => onChange({ patternOpacity: v })} />
+          <Slider id="pattern-scale" label="Scale" unit="%" min={40} max={250} value={settings.patternScale} onChange={v => onChange({ patternScale: v })} />
+          <Slider id="pattern-rotation" label="Rotation" unit="°" min={0} max={90} value={settings.patternRotation} onChange={v => onChange({ patternRotation: v })} />
           <Field label="Colour">
             <ColorPicker label="Pattern colour" color={settings.patternColor} onChange={c => onChange({ patternColor: c })} />
           </Field>
@@ -262,6 +182,7 @@ function TypeControls({ settings, onChange }: ControlPanelProps) {
       </Field>
 
       <Slider id="font-size" label="Size" min={24} max={120} value={settings.fontSize} onChange={v => onChange({ fontSize: v })} />
+      <Slider id="line-height" label="Line spacing" unit="%" min={120} max={240} value={settings.lineHeight} onChange={v => onChange({ lineHeight: v })} />
 
       <Field label="Colour" value={settings.textColor === 'gradient' ? textGradient.name : undefined}>
         <Segmented
@@ -333,19 +254,67 @@ function FrameControls({ settings, onChange }: ControlPanelProps) {
           ))}
         </div>
       </Field>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- layout
+
+function LayoutControls({ settings, onChange }: ControlPanelProps) {
+  const position = settings.textPosition;
+  const positionLabel = position < 35 ? 'Top' : position > 65 ? 'Bottom' : 'Centre';
+  return (
+    <>
+      <Field label="Position" value={positionLabel} htmlFor="text-position">
+        <input
+          id="text-position"
+          type="range"
+          className="slider"
+          min={0}
+          max={100}
+          value={position}
+          onChange={e => onChange({ textPosition: Number(e.target.value) })}
+          onDoubleClick={() => onChange({ textPosition: 50 })}
+          style={{ '--fill': `${position}%` } as React.CSSProperties}
+        />
+      </Field>
+      {getFormat(settings.formatId).group === 'phone' && (
+        <Switch
+          label="Leave room for the clock"
+          hint="Keeps the verse below the lock-screen time"
+          checked={settings.clockSpace}
+          onChange={v => onChange({ clockSpace: v })}
+        />
+      )}
       <Switch
         label="Translation"
         hint="English, below the verse"
         checked={settings.showTranslation}
         onChange={v => onChange({ showTranslation: v })}
       />
+      {settings.showTranslation && (
+        <Slider id="translation-size" label="Translation size" unit="%" min={60} max={160} value={settings.translationScale} onChange={v => onChange({ translationScale: v })} />
+      )}
+      <Field label="Reference">
+        <Segmented
+          label="Reference"
+          size="sm"
+          value={settings.referenceStyle}
+          onChange={v => onChange({ referenceStyle: v })}
+          options={[
+            { value: 'plain', label: 'Sentence' },
+            { value: 'caps', label: 'Capitals' },
+            { value: 'hidden', label: 'Hidden' },
+          ]}
+        />
+      </Field>
     </>
   );
 }
 
 // ---------------------------------------------------------------- panel
 
-export function ControlPanel({ settings, onChange }: ControlPanelProps) {
+export function ControlPanel({ settings, onChange, onLoad }: ControlPanelProps & { onLoad: (settings: WallpaperSettings) => void }) {
   const verse = currentVerse(settings);
   return (
     <aside className="flex flex-col w-full lg:w-[300px] lg:h-screen shrink-0 bg-ink-950 border-t lg:border-t-0 lg:border-e border-fg/8">
@@ -359,6 +328,9 @@ export function ControlPanel({ settings, onChange }: ControlPanelProps) {
         >
           <VersePicker settings={settings} onChange={onChange} />
         </Section>
+        <Section title="Looks">
+          <LooksSection settings={settings} onChange={onChange} onLoad={onLoad} />
+        </Section>
         <Section title="Background">
           <BackgroundControls settings={settings} onChange={onChange} />
         </Section>
@@ -370,6 +342,9 @@ export function ControlPanel({ settings, onChange }: ControlPanelProps) {
         </Section>
         <Section title="Typography">
           <TypeControls settings={settings} onChange={onChange} />
+        </Section>
+        <Section title="Layout">
+          <LayoutControls settings={settings} onChange={onChange} />
         </Section>
         <Section title="Frame">
           <FrameControls settings={settings} onChange={onChange} />

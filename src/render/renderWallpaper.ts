@@ -33,6 +33,9 @@ interface TextBlock {
 }
 
 interface Layout {
+  /** Top of the area the text may move within, and how much room is left over. */
+  top: number;
+  freeSpace: number;
   arabic: TextBlock;
   translation: TextBlock | null;
   reference: TextBlock | null;
@@ -66,17 +69,20 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, font: string, maxWidt
 
 function referenceText(scene: Scene): string {
   const { surah, reference } = scene.verse;
-  return [surah, reference].filter(Boolean).join(' — ').toUpperCase();
+  if (scene.text.referenceStyle === 'hidden') return '';
+  const text = [surah, reference].filter(Boolean).join(' · ');
+  return scene.text.referenceStyle === 'caps' ? text.toUpperCase() : text;
 }
 
 function layoutText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: number): Layout {
   const framed = scene.border !== 'none';
   const padX = framed ? 64 : 40;
   const padY = framed ? 72 : 40;
+  const top = Math.max(padY, H * scene.text.topReserve);
   const contentWidth = W - padX * 2;
-  const availableHeight = H - padY * 2;
+  const availableHeight = H - top - padY;
 
-  const build = (fit: number): Layout => {
+  const build = (fit: number): Omit<Layout, 'top' | 'freeSpace'> => {
     const arabicSize = scene.text.fontSize * fit;
     const arabicFont = `400 ${arabicSize}px ${scene.text.fontFamily}`;
     ctx.direction = 'rtl';
@@ -85,10 +91,10 @@ function layoutText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: n
 
     let translation: TextBlock | null = null;
     if (scene.text.showTranslation && scene.verse.translation.trim()) {
-      const size = Math.max(scene.text.fontSize * 0.35, 14) * fit;
+      const size = Math.max(scene.text.fontSize * 0.35, 14) * scene.text.translationScale * fit;
       const font = `300 ${size}px ${LATIN_STACK}`;
       const t = wrap(ctx, scene.verse.translation, font, contentWidth * 0.8);
-      translation = { lines: t.lines, font, lineHeight: size * 1.625, width: t.width };
+      translation = { lines: t.lines, font, lineHeight: size * 1.6, width: t.width };
     }
 
     const refText = referenceText(scene);
@@ -97,7 +103,7 @@ function layoutText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: n
       ? { lines: [refText], font: `400 ${refSize}px ${LATIN_STACK}`, lineHeight: refSize * 1.43, width: 0 }
       : null;
 
-    const arabic: TextBlock = { lines: ar.lines, font: arabicFont, lineHeight: arabicSize * 1.625, width: ar.width };
+    const arabic: TextBlock = { lines: ar.lines, font: arabicFont, lineHeight: arabicSize * scene.text.lineHeight, width: ar.width };
     const dividerGap = 20 * fit;
     const referenceGap = 24 * fit;
 
@@ -117,7 +123,7 @@ function layoutText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: n
     fit *= 0.94;
     layout = build(fit);
   }
-  return layout;
+  return { ...layout, top, freeSpace: Math.max(0, availableHeight - layout.height) };
 }
 
 // ---------------------------------------------------------------- layers
@@ -130,7 +136,56 @@ function fillGradient(ctx: CanvasRenderingContext2D, gradient: Gradient, x: numb
   }
 }
 
-function drawBackground(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: number, assets: SceneAssets) {
+let filterSupport: boolean | null = null;
+function supportsCanvasFilter() {
+  if (filterSupport === null) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) ctx.filter = 'blur(2px)';
+    filterSupport = ctx?.filter === 'blur(2px)';
+  }
+  return filterSupport;
+}
+
+/**
+ * Gaussian-looking blur of a photo. Uses the canvas filter where the browser has it,
+ * otherwise repeated downscaling, which gives a similar softness. The photo is drawn
+ * past the edges first so the blur never pulls in the transparent border.
+ */
+function drawBlurredImage(
+  ctx: CanvasRenderingContext2D, img: HTMLImageElement,
+  x: number, y: number, w: number, h: number, blur: number, k: number, W: number, H: number,
+) {
+  // Grow the cover rectangle evenly past every edge by twice the blur radius.
+  const grow = blur * 2;
+  const gw = w + grow * 2;
+  const gh = h * (gw / w);
+  const gx = x - grow;
+  const gy = y - (gh - h) / 2;
+
+  if (supportsCanvasFilter()) {
+    ctx.save();
+    ctx.filter = `blur(${blur * k}px)`;
+    ctx.drawImage(img, gx, gy, gw, gh);
+    ctx.restore();
+    return;
+  }
+  // Fallback: shrink until one pixel covers about half the blur radius, then scale back up smoothly.
+  const factor = Math.max(1, (blur * k) / 2);
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.round((W * k) / factor));
+  small.height = Math.max(1, Math.round((H * k) / factor));
+  const sx = small.width / W;
+  const sy = small.height / H;
+  const sctx = small.getContext('2d')!;
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(img, gx * sx, gy * sy, gw * sx, gh * sy);
+  ctx.save();
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(small, 0, 0, W, H);
+  ctx.restore();
+}
+
+function drawBackground(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: number, k: number, assets: SceneAssets) {
   ctx.fillStyle = scene.background.color;
   ctx.fillRect(0, 0, W, H);
 
@@ -140,7 +195,16 @@ function drawBackground(ctx: CanvasRenderingContext2D, scene: Scene, W: number, 
     const dw = img.naturalWidth * scale;
     const dh = img.naturalHeight * scale;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const blur = scene.background.blur;
+    if (blur > 0) {
+      drawBlurredImage(ctx, img, (W - dw) / 2, (H - dh) / 2, dw, dh, blur, k, W, H);
+    } else {
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    }
+    if (scene.background.dim > 0) {
+      ctx.fillStyle = `rgba(0,0,0,${scene.background.dim})`;
+      ctx.fillRect(0, 0, W, H);
+    }
   } else if (scene.background.gradient) {
     fillGradient(ctx, scene.background.gradient, 0, 0, W, H);
   }
@@ -155,8 +219,14 @@ function drawPattern(ctx: CanvasRenderingContext2D, scene: Scene, width: number,
   const pattern = ctx.createPattern(assets.tile, 'repeat');
   if (!pattern) return;
   // The tile was rasterised at a whole number of pixels; scale it to the exact tile size.
-  const exact = PATTERN_TILE * k;
-  pattern.setTransform(new DOMMatrix().scale(exact / assets.tile.width));
+  const exact = PATTERN_TILE * scene.pattern.scale * k;
+  // Rotate around the centre of the wallpaper so the pattern turns in place.
+  pattern.setTransform(
+    new DOMMatrix()
+      .translate(width / 2, height / 2)
+      .rotate(scene.pattern.rotation)
+      .scale(exact / assets.tile.width),
+  );
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -169,6 +239,46 @@ function drawPattern(ctx: CanvasRenderingContext2D, scene: Scene, width: number,
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillRect(0, 0, width, height);
   }
+  ctx.restore();
+}
+
+let noiseTile: HTMLCanvasElement | null = null;
+
+/** A fixed, seeded noise tile, so grain is identical in the preview and every export. */
+function getNoiseTile() {
+  if (noiseTile) return noiseTile;
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  let seed = 0x2f6b3a91;
+  const rand = () => {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    return ((seed >>> 0) % 1000) / 1000;
+  };
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 128 + (rand() + rand() + rand() - 1.5) * 120;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return (noiseTile = c);
+}
+
+function drawGrain(ctx: CanvasRenderingContext2D, amount: number, width: number, height: number, k: number) {
+  if (amount <= 0) return;
+  const pattern = ctx.createPattern(getNoiseTile(), 'repeat');
+  if (!pattern) return;
+  // One grain is half a layout unit: one pixel in a 1080-wide export.
+  pattern.setTransform(new DOMMatrix().scale(0.5 * k));
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = amount * 0.55;
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, width, height);
   ctx.restore();
 }
 
@@ -209,7 +319,7 @@ function drawVignette(ctx: CanvasRenderingContext2D, amount: number, W: number, 
 function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: number, k: number) {
   const layout = layoutText(ctx, scene, W, H);
   const cx = W / 2;
-  let y = (H - layout.height) / 2;
+  let y = layout.top + layout.freeSpace * scene.text.position;
   const accent = scene.text.accent;
   const fill = scene.text.fill;
 
@@ -271,7 +381,7 @@ function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: num
     ctx.fillStyle = accent;
     ctx.globalAlpha = 0.7;
     // Letter spacing is in text space, so the unit transform scales it like everything else.
-    if ('letterSpacing' in ctx) ctx.letterSpacing = `${0.05 * parseFloat(r.font.split(' ')[1])}px`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(scene.text.referenceStyle === 'caps' ? 0.08 : 0.01) * parseFloat(r.font.split(' ')[1])}px`;
     ctx.fillText(r.lines[0], cx, y + r.lineHeight / 2);
   }
   ctx.restore();
@@ -288,7 +398,7 @@ export async function prepareScene(scene: Scene, width: number, height: number):
   ];
   const [image, tile] = await Promise.all([
     scene.background.image ? loadImage(scene.background.image).catch(() => null) : null,
-    scene.pattern ? loadPatternTile(scene.pattern.src, scene.pattern.color, PATTERN_TILE * k).catch(() => null) : null,
+    scene.pattern ? loadPatternTile(scene.pattern.src, scene.pattern.color, PATTERN_TILE * scene.pattern.scale * k).catch(() => null) : null,
     loadFonts(fonts, scene.verse.arabic + scene.verse.translation),
   ]);
   return { image, tile };
@@ -307,8 +417,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, assets: S
   ctx.clearRect(0, 0, width, height);
   ctx.setTransform(k, 0, 0, k, 0, 0);
 
-  drawBackground(ctx, scene, W, H, assets);
+  drawBackground(ctx, scene, W, H, k, assets);
   drawPattern(ctx, scene, width, height, k, assets);
+  drawGrain(ctx, scene.grain, width, height, k);
   drawVignette(ctx, scene.vignette, W, H, k);
   drawBorder(ctx, scene.border, scene.text.accent, W, H);
   drawText(ctx, scene, W, H, k);
