@@ -1,14 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Monitor, Smartphone, Square } from 'lucide-react';
-import { verses } from './data/verses';
-import { patterns } from './data/patterns';
-import { gradients } from './data/gradients';
-import { textGradients } from './data/textGradients';
+import { ChevronDown, Monitor, Smartphone, Square } from 'lucide-react';
 import { formatGroups, formats, getFormat, type FormatGroup } from './data/formats';
 import { defaultSettings, resolveScene, type WallpaperSettings } from './state/settings';
 import { exportWallpaper, type ExportOptions } from './lib/exportWallpaper';
-import { WallpaperCanvas } from './components/WallpaperCanvas';
-import { Sidebar } from './components/Sidebar';
+import { ControlPanel, Wordmark } from './components/ControlPanel';
+import { DeviceStage } from './components/DeviceStage';
+import { ExportMenu } from './components/ExportMenu';
+import { Segmented } from './components/ui';
 
 const groupIcons: Record<FormatGroup, typeof Smartphone> = {
   phone: Smartphone,
@@ -20,145 +18,95 @@ function App() {
   const [settings, setSettings] = useState<WallpaperSettings>(defaultSettings);
   const [exportOptions, setExportOptions] = useState<ExportOptions>({ fileType: 'png', scale: 1 });
   const [isExporting, setIsExporting] = useState(false);
-  // Remember the last size picked in each group, so switching groups and back keeps it.
+  const [exportError, setExportError] = useState<string | null>(null);
+  // Remember the last size picked in each group, so switching away and back keeps it.
   const [lastInGroup, setLastInGroup] = useState<Record<FormatGroup, string>>({
     phone: 'story',
     square: 'square',
     desktop: 'fhd',
   });
 
-  const set = useCallback(
-    <K extends keyof WallpaperSettings>(key: K) =>
-      (value: WallpaperSettings[K]) => setSettings(s => ({ ...s, [key]: value })),
-    [],
-  );
-
+  const update = useCallback((patch: Partial<WallpaperSettings>) => setSettings(s => ({ ...s, ...patch })), []);
   const scene = useMemo(() => resolveScene(settings), [settings]);
   const format = getFormat(settings.formatId);
 
   const selectFormat = (id: string) => {
     const f = getFormat(id);
     setLastInGroup(prev => ({ ...prev, [f.group]: f.id }));
-    setSettings(s => ({ ...s, formatId: f.id }));
-    // Very large scales may not fit the new format.
+    update({ formatId: f.id });
     setExportOptions(o => ({ ...o, scale: 1 }));
   };
 
   const handleExport = async () => {
     setIsExporting(true);
+    setExportError(null);
     try {
       await exportWallpaper(scene, format, exportOptions);
     } catch (error) {
       console.error('Export failed:', error);
-      alert('Export failed. Please try again.');
+      setExportError('The wallpaper could not be rendered. Try a smaller resolution.');
     } finally {
       setIsExporting(false);
     }
   };
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen w-screen bg-slate-900 overflow-y-auto lg:h-screen lg:overflow-hidden">
-      <Sidebar
-        verses={verses}
-        patterns={patterns}
-        gradients={gradients}
-        selectedVerseId={settings.verseId}
-        onSelectVerse={set('verseId')}
-        customVerse={settings.customVerse}
-        onCustomVerseChange={set('customVerse')}
-        backgroundImage={settings.backgroundImage}
-        onBackgroundImageChange={set('backgroundImage')}
-        backgroundMode={settings.backgroundMode}
-        onBackgroundModeChange={set('backgroundMode')}
-        backgroundColor={settings.backgroundColor}
-        onBackgroundColorChange={set('backgroundColor')}
-        selectedGradientId={settings.gradientId}
-        onSelectGradient={set('gradientId')}
-        selectedPatternId={settings.patternId}
-        onSelectPattern={set('patternId')}
-        patternOpacity={settings.patternOpacity}
-        onPatternOpacityChange={set('patternOpacity')}
-        patternColor={settings.patternColor}
-        onPatternColorChange={set('patternColor')}
-        vignetteIntensity={settings.vignette}
-        onVignetteIntensityChange={set('vignette')}
-        fontFamily={settings.fontFamily}
-        onFontFamilyChange={set('fontFamily')}
-        fontSize={settings.fontSize}
-        onFontSizeChange={set('fontSize')}
-        textColor={settings.textColor}
-        onTextColorChange={set('textColor')}
-        textGradientId={settings.textGradientId}
-        onTextGradientChange={set('textGradientId')}
-        textGradients={textGradients}
-        borderType={settings.borderType}
-        onBorderTypeChange={set('borderType')}
-        showTranslation={settings.showTranslation}
-        onShowTranslationChange={set('showTranslation')}
-        format={format}
-        exportOptions={exportOptions}
-        onExportOptionsChange={setExportOptions}
-        onExport={handleExport}
-        isExporting={isExporting}
-      />
+    <div className="flex flex-col-reverse lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden bg-ink-900 text-fg">
+      <ControlPanel settings={settings} onChange={update} />
 
-      {/* Main Stage */}
-      <main className="flex-1 flex flex-col relative overflow-hidden min-h-[80vh] lg:min-h-0">
-        <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: `url('/background-canvas.jpg')` }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: 'linear-gradient(to bottom, rgba(15, 23, 42, 0.7) 0%, rgba(15, 23, 42, 0.7) 60%, rgba(15, 23, 42, 0.4) 100%)'
-          }}
-        />
+      {/* On phones the preview stays pinned above the controls while they scroll. */}
+      <main className="sticky top-0 z-10 flex-none h-[56svh] bg-ink-900 border-b border-fg/8 lg:static lg:border-b-0 lg:flex-1 lg:h-auto min-w-0 flex flex-col">
+        <header className="grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-center gap-3 min-h-14 px-4 py-2 border-b border-fg/8">
+          <div className="lg:hidden"><Wordmark /></div>
+          <div className="hidden lg:block" />
 
-        <div className="relative z-10 flex-1 flex flex-col items-center gap-5 p-4 sm:p-8 min-h-0">
-          <WallpaperCanvas scene={scene} format={format} className="flex-1 w-full min-h-0" />
-
-          <div className="glass-light rounded-2xl p-1.5 flex flex-wrap items-center justify-center gap-1">
-            {formatGroups.map(group => {
-              const Icon = groupIcons[group.id];
-              const active = format.group === group.id;
-              return (
-                <button
-                  key={group.id}
-                  onClick={() => selectFormat(lastInGroup[group.id])}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${active
-                    ? 'bg-[#d4af37] text-slate-950'
-                    : 'text-slate-200 hover:bg-white/5'
-                    }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  {group.label}
-                </button>
-              );
-            })}
-            <select
-              aria-label="Output size"
-              value={format.id}
-              onChange={e => selectFormat(e.target.value)}
-              className="ml-1 bg-slate-950/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-[#d4af37]/50"
-            >
-              {formats.filter(f => f.group === format.group).map(f => (
-                <option key={f.id} value={f.id}>
-                  {f.label} · {f.width}×{f.height}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {isExporting && (
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-            <div className="glass-light px-8 py-6 rounded-xl flex flex-col items-center gap-4">
-              <div className="w-8 h-8 border-2 border-[#d4af37] border-t-transparent rounded-full animate-spin" />
-              <p className="text-[#d4af37] font-medium">Rendering wallpaper...</p>
+          <div className="col-span-2 lg:col-span-1 row-start-2 lg:row-start-auto flex items-center justify-center gap-2">
+            <div className="w-[264px]">
+              <Segmented
+                label="Device"
+                size="sm"
+                value={format.group}
+                onChange={g => selectFormat(lastInGroup[g])}
+                options={formatGroups.map(g => {
+                  const Icon = groupIcons[g.id];
+                  return { value: g.id, label: <><Icon className="size-4" strokeWidth={1.5} />{g.label}</> };
+                })}
+              />
+            </div>
+            <div className="relative">
+              <select
+                aria-label="Size"
+                value={format.id}
+                onChange={e => selectFormat(e.target.value)}
+                className="appearance-none h-8 ps-3 pe-8 rounded-[10px] bg-ink-800 ring-1 ring-fg/8 hover:ring-fg/16 text-xs text-fg-2 focus:outline-none transition-[box-shadow] duration-150 ease-calm cursor-pointer"
+              >
+                {formats.filter(f => f.group === format.group).map(f => (
+                  <option key={f.id} value={f.id}>{f.label} — {f.width}×{f.height}</option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 size-4 text-fg-3" strokeWidth={1.5} />
             </div>
           </div>
-        )}
+
+          <div className="flex justify-end">
+            <ExportMenu
+              format={format}
+              options={exportOptions}
+              onOptionsChange={setExportOptions}
+              onExport={handleExport}
+              isExporting={isExporting}
+            />
+          </div>
+        </header>
+
+        <div className="relative flex-1 min-h-0 flex flex-col p-4 lg:p-10">
+          <DeviceStage scene={scene} format={format} />
+          {exportError && (
+            <p role="alert" className="absolute bottom-4 inset-x-0 mx-auto w-fit px-3 py-2 rounded-lg bg-ink-850 ring-1 ring-fg/10 text-xs text-fg-2">
+              {exportError}
+            </p>
+          )}
+        </div>
       </main>
     </div>
   );

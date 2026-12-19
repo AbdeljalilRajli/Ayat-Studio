@@ -1,220 +1,130 @@
 @import "tailwindcss";
 
-/* Google Fonts - Batch 1: Original 6 fonts */
-@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Lateef:wght@200;300;400;500;600;700;800&display=swap');
+/*
+ * Ayat Studio — a calligrapher's desk at night.
+ * Warm near-black surfaces, three text roles, and gold leaf used only
+ * for the primary action, the current selection and slider fills.
+ */
+@theme {
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+  --font-quran: "Amiri", "Noto Naskh Arabic", serif;
 
-/* Google Fonts - Batch 2: More fonts */
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@200;300;400;500;600;700;800;900&family=Reem+Kufi:wght@400;500;600;700;800&family=Scheherazade+New:wght@400;500;600;700&display=swap');
+  --color-ink-950: #12110f; /* panel */
+  --color-ink-900: #161513; /* page, stage */
+  --color-ink-850: #1c1a18; /* card */
+  --color-ink-800: #262421; /* raised: inputs, segmented track */
+  --color-ink-700: #302d29; /* active control */
 
-/* Google Fonts - Batch 3: Remaining fonts */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;500;600;700&family=Tajawal:wght@200;300;400;500;700;800;900&family=Almarai:wght@300;400;700;800&display=swap');
+  --color-fg: #efe9de;   /* primary text */
+  --color-fg-2: #aaa398; /* secondary text */
+  --color-fg-3: #8a847a; /* muted text and icons */
 
-/* Google Fonts - Batch 4: Final fonts */
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@100;200;300;400;500;600;700;800;900&family=Ruwudu:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@100;200;300;400;500;600;700&family=DM+Mono:wght@300;400;500&display=swap');
+  --color-gold: #d4af37;
+  --color-gold-hover: #ddbb4d;
 
-/* Islamic Design System Colors */
-:root {
-  --emerald-deep: #064e3b;
-  --emerald-light: #10b981;
-  --gold: #d4af37;
-  --gold-light: #f0e68c;
-  --slate-900: #0f172a;
-  --slate-800: #1e293b;
-  --cream: #fefce8;
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
   color-scheme: dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #0f172a;
-
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-fg);
+  background-color: var(--color-ink-900);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Islamic Design System Colors */
-:root {
-  --emerald-deep: #064e3b;
-  --emerald-light: #10b981;
-  --gold: #d4af37;
-  --gold-light: #f0e68c;
-  --slate-900: #0f172a;
-  --slate-800: #1e293b;
-  --cream: #fefce8;
-}
-
 body {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #064e3b 100%);
 }
 
-/* Custom scrollbar for glass panels */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Keyboard focus: one visible ring everywhere, never on mouse click. */
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-gold) 70%, transparent);
+  outline-offset: 2px;
 }
 
-::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 3px;
+/* Quiet scrollbars in the control panel. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-fg) 14%, transparent) transparent;
 }
 
-::-webkit-scrollbar-thumb {
-  background: rgba(212, 175, 55, 0.5);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(212, 175, 55, 0.8);
-}
-
-/* Glassmorphism utility class */
-.glass {
-  background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
-}
-
-.glass-light {
-  background: rgba(255, 255, 255, 0.10);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.20);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-}
-
-/* Arabic font families */
-.font-amiri {
-  font-family: 'Amiri', 'Arial', sans-serif !important;
-}
-
-.font-lateef {
-  font-family: 'Lateef', cursive !important;
-}
-
-.font-scheherazade {
-  font-family: "Scheherazade New", serif !important;
-}
-
-.font-reem-kufi {
-  font-family: "Reem Kufi", sans-serif !important;
-}
-
-.font-noto-naskh {
-  font-family: "Noto Naskh Arabic", serif !important;
-}
-
-.font-cairo {
-  font-family: 'Cairo', sans-serif !important;
-}
-
-.font-tajawal {
-  font-family: 'Tajawal', sans-serif !important;
-}
-
-.font-almarai {
-  font-family: 'Almarai', sans-serif !important;
-}
-
-.font-noto-sans-arabic {
-  font-family: "Noto Sans Arabic", sans-serif !important;
-}
-
-.font-dm-mono {
-  font-family: 'DM Mono', monospace !important;
-}
-
-.font-ruwudu {
-  font-family: 'Ruwudu', serif !important;
-}
-
-.font-ibm-plex-sans-arabic {
-  font-family: "IBM Plex Sans Arabic", sans-serif !important;
-}
-
-/* Gold gradient text */
-
-
-/* Export button pulsate glow */
-@keyframes pulse-glow {
-
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.4);
-  }
-
-  50% {
-    box-shadow: 0 0 16px 4px rgba(212, 175, 55, 0.25);
-  }
-}
-
-.animate-pulse-glow:hover {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
-/* Subtle shimmer for metallic gold gradient */
-@keyframes shimmer-gold {
-  0% {
-    background-position: 200% 0%;
-  }
-
-  50% {
-    background-position: 0% 200%;
-  }
-
-  100% {
-    background-position: 200% 0%;
-  }
-}
-
-/* Pattern background sizes */
-.pattern-grid {
-  background-size: 40px 40px;
-}
-
-.pattern-large {
-  background-size: 100px 100px;
-}
-
-.pattern-small {
-  background-size: 20px 20px;
-}
-
-/* Ornamental frame styles */
-.frame-ornate {
-  border: 2px solid var(--gold);
-  position: relative;
-}
-
-.frame-ornate::before,
-.frame-ornate::after {
-  content: '';
-  position: absolute;
-  width: 20px;
+/* Range input: hairline track, gold fill up to the value (set via --fill), off-white thumb. */
+input[type="range"].slider {
+  appearance: none;
+  width: 100%;
   height: 20px;
-  border: 2px solid var(--gold);
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, var(--color-gold) var(--fill, 0%), var(--color-ink-700) var(--fill, 0%));
+}
+input[type="range"].slider::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-ink-700);
+}
+input[type="range"].slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-gold);
+}
+input[type="range"].slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--color-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  transition: transform 140ms var(--ease-calm);
+}
+input[type="range"].slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-fg);
+}
+input[type="range"].slider:active::-webkit-slider-thumb {
+  transform: scale(0.9);
+}
+input[type="range"].slider:focus-visible {
+  outline-offset: 4px;
 }
 
-.frame-ornate::before {
-  top: -2px;
-  left: -2px;
-  border-right: none;
-  border-bottom: none;
+/* Menus and popovers fade and rise a few pixels from where they open. */
+@keyframes pop {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
 }
 
-.frame-ornate::after {
-  bottom: -2px;
-  right: -2px;
-  border-left: none;
-  border-top: none;
+/* The stage settles in once on load. */
+@keyframes settle {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Arabic never takes letter spacing. */
+[lang="ar"] {
+  letter-spacing: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
 }
