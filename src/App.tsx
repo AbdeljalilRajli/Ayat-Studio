@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Monitor, Redo2, Smartphone, Square, Undo2, LayoutPanelTop } from 'lucide-react';
+import { ChevronDown, Pause, Play, Monitor, Redo2, Smartphone, Square, Undo2, LayoutPanelTop } from 'lucide-react';
 import { formatGroups, formats, getFormat, type FormatGroup } from './data/formats';
 import { defaultSettings, resolveScene, type WallpaperSettings } from './state/settings';
 import { useHistory } from './state/history';
 import { loadLastSettings, storeLastSettings } from './state/storage';
 import { exportWallpaper, type ExportOptions } from './lib/exportWallpaper';
+import { exportVideo } from './lib/exportVideo';
+import { exportRamadanSet } from './lib/ramadanSet';
 import { ControlPanel, Wordmark } from './components/ControlPanel';
 import { DeviceStage } from './components/DeviceStage';
 import { ExportMenu } from './components/ExportMenu';
 import { Segmented } from './components/ui';
+import { ShareButton } from './components/ShareButton';
+import { clearSharedCode, decodeDesign, sharedCode } from './lib/share';
 
 const groupIcons: Record<FormatGroup, typeof Smartphone> = {
   phone: Smartphone,
@@ -22,9 +26,11 @@ function App() {
   const history = useHistory<WallpaperSettings>(() => loadLastSettings() ?? defaultSettings);
   const { state: settings, update } = history;
   const [showScreenUi, setShowScreenUi] = useState(false);
-  const [exportOptions, setExportOptions] = useState<ExportOptions>({ fileType: 'png', scale: 1 });
+  const [playing, setPlaying] = useState(false);
+  const [exportOptions, setExportOptions] = useState<ExportOptions>({ kind: 'image', fileType: 'png', scale: 1, intro: true });
+  const [progress, setProgress] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   // Remember the last size picked in each group, so switching away and back keeps it.
   const [lastInGroup, setLastInGroup] = useState<Record<FormatGroup, string>>({
     phone: 'story',
@@ -32,6 +38,23 @@ function App() {
     desktop: 'fhd',
   });
 
+  // Open a design from a shared link, then tidy the address so a reload doesn't reapply it.
+  const { replace } = history;
+  useEffect(() => {
+    const code = sharedCode();
+    if (!code) return;
+    clearSharedCode();
+    decodeDesign(code)
+      .then(replace)
+      .catch(() => setNotice('This link could not be opened. It may have been cut short when it was copied.'));
+  }, [replace]);
+
+  // Notices clear themselves after a while.
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 6000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   // Pick up where you left off after a reload.
   useEffect(() => {
@@ -50,16 +73,39 @@ function App() {
 
   const handleExport = async () => {
     setIsExporting(true);
-    setExportError(null);
+    setNotice(null);
     try {
-      await exportWallpaper(scene, format, exportOptions);
+      if (exportOptions.kind === 'video') {
+        await exportVideo(scene, format, exportOptions.intro, (t, total) => setProgress(`${Math.ceil(total - t)}s left`));
+      } else {
+        await exportWallpaper(scene, format, exportOptions);
+      }
       return true;
     } catch (error) {
       console.error('Export failed:', error);
-      setExportError('The wallpaper could not be rendered. Try a smaller resolution.');
+      setNotice(exportOptions.kind === 'video'
+        ? 'The video could not be recorded in this browser. Try Chrome, Edge or Safari.'
+        : 'The wallpaper could not be rendered. Try a smaller resolution.');
       return false;
     } finally {
       setIsExporting(false);
+      setProgress(null);
+    }
+  };
+
+  const handleRamadanSet = async () => {
+    setIsExporting(true);
+    setNotice(null);
+    try {
+      await exportRamadanSet(settings, format, { ...exportOptions, kind: 'image' }, (done, total) => setProgress(`${done} of ${total}`));
+      return true;
+    } catch (error) {
+      console.error('Ramadan set failed:', error);
+      setNotice('The Ramadan set could not be rendered. Try a smaller resolution or JPG.');
+      return false;
+    } finally {
+      setIsExporting(false);
+      setProgress(null);
     }
   };
 
@@ -120,22 +166,35 @@ function App() {
             )}
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex justify-end items-center gap-1">
+            <button
+              type="button"
+              aria-pressed={playing}
+              onClick={() => setPlaying(p => !p)}
+              title={playing ? 'Stop the animation' : 'Play the animated wallpaper'}
+              className={`${iconButton} ${playing ? 'bg-ink-700 text-fg' : ''}`}
+            >
+              {playing ? <Pause className="size-4" strokeWidth={1.5} /> : <Play className="size-4" strokeWidth={1.5} />}
+              <span className="sr-only">Animated wallpaper</span>
+            </button>
+            <ShareButton settings={settings} className={iconButton} onNotice={setNotice} />
             <ExportMenu
               format={format}
               options={exportOptions}
               onOptionsChange={setExportOptions}
               onExport={handleExport}
+              onExportSet={handleRamadanSet}
               isExporting={isExporting}
+              progress={progress}
             />
           </div>
         </header>
 
         <div className="relative flex-1 min-h-0 flex flex-col p-4 lg:p-10">
-          <DeviceStage scene={scene} format={format} showScreenUi={showScreenUi} />
-          {exportError && (
-            <p role="alert" className="absolute bottom-4 inset-x-0 mx-auto w-fit px-3 py-2 rounded-lg bg-ink-850 ring-1 ring-fg/10 text-xs text-fg-2">
-              {exportError}
+          <DeviceStage scene={scene} format={format} showScreenUi={showScreenUi} playing={playing} />
+          {notice && (
+            <p key={notice} role="status" className="absolute bottom-4 inset-x-4 mx-auto w-fit max-w-md px-3 py-2 rounded-lg bg-ink-850 ring-1 ring-fg/10 text-xs text-fg-2 text-center motion-rise">
+              {notice}
             </p>
           )}
         </div>

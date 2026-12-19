@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Ban, ImagePlus, X } from 'lucide-react';
 import { getPattern, patterns, type Pattern } from '../data/patterns';
 import { drawStarPattern } from '../render/geometry';
@@ -10,6 +10,7 @@ import { drawBorder, frameAlias } from '../render/borders';
 import { getFormat } from '../data/formats';
 import { currentVerse, type TextColor, type WallpaperSettings } from '../state/settings';
 import { ColorPicker } from './ColorPicker';
+import { photoTextColours } from '../lib/palette';
 import { VersePicker, VerseRef } from './VersePicker';
 import { LooksSection } from './LooksSection';
 import { Field, Section, Segmented, Slider, Switch, Tile } from './ui';
@@ -34,6 +35,43 @@ function Wordmark() {
 }
 
 // ---------------------------------------------------------------- background
+
+/** Text colours pulled from the uploaded photo, each already readable on it. */
+function PhotoColours({ settings, onChange }: ControlPanelProps) {
+  const [colours, setColours] = useState<{ src: string; dim: number; list: string[] } | null>(null);
+  const src = settings.backgroundImage;
+  // Contrast depends on dimming, but only re-pick once the slider settles.
+  const dim = Math.round(settings.imageDim / 10) / 10;
+  useEffect(() => {
+    if (!src) return;
+    let live = true;
+    photoTextColours(src, dim).then(list => live && setColours({ src, dim, list })).catch(() => {});
+    return () => { live = false; };
+  }, [src, dim]);
+  const list = colours?.src === src ? colours.list : null;
+  if (!list) return null;
+  const current = settings.textColor === 'custom' ? settings.textCustomColor : null;
+
+  return (
+    <Field label="Colours from your photo">
+      <div role="radiogroup" aria-label="Colours from your photo" className="flex gap-2 cascade">
+        {list.map(c => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={current === c}
+            aria-label={`Use ${c} for the text and frame`}
+            title="Use for the text, frame and pattern"
+            onClick={() => onChange({ textColor: 'custom', textCustomColor: c, patternColor: c })}
+            className={`size-8 rounded-full ring-1 ring-inset ring-fg/15 transition-[box-shadow] duration-150 ease-calm ${current === c ? 'outline-2 outline-offset-2 outline-gold' : 'hover:ring-fg/40'}`}
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+    </Field>
+  );
+}
 
 function BackgroundControls({ settings, onChange }: ControlPanelProps) {
   const gradient = gradients.find(g => g.id === settings.gradientId) ?? gradients[0];
@@ -65,6 +103,7 @@ function BackgroundControls({ settings, onChange }: ControlPanelProps) {
 
       {settings.backgroundImage && (
         <>
+          <PhotoColours settings={settings} onChange={onChange} />
           <Slider id="image-blur" label="Blur" min={0} max={40} value={settings.imageBlur} onChange={v => onChange({ imageBlur: v })} />
           <Slider id="image-dim" label="Dim" unit="%" min={0} max={80} value={settings.imageDim} onChange={v => onChange({ imageDim: v })} />
         </>
@@ -169,12 +208,40 @@ const fontNotes: Record<FontFamily, string> = {
   'DM Mono': 'Mono',
 };
 
-const textColors: { value: TextColor; label: string; swatch: string }[] = [
-  { value: 'gold', label: 'Gold', swatch: '#d4af37' },
-  { value: 'white', label: 'White', swatch: '#ffffff' },
-  { value: 'black', label: 'Black', swatch: '#000000' },
-  { value: 'gradient', label: 'Gradient', swatch: textGradients[0].css },
+const textColors: { value: TextColor; label: string }[] = [
+  { value: 'gold', label: 'Gold' },
+  { value: 'white', label: 'White' },
+  { value: 'black', label: 'Black' },
+  { value: 'gradient', label: 'Gradient' },
+  { value: 'custom', label: 'Custom' },
 ];
+
+/**
+ * Each option shows a letter written in that colour, so a gradient reads as a gradient
+ * (it runs across the letter) and is never mistaken for flat gold.
+ */
+function TextColourPicker({ settings, onChange }: ControlPanelProps) {
+  const textGradient = textGradients.find(g => g.id === settings.textGradientId) ?? textGradients[0];
+  const fills: Record<TextColor, React.CSSProperties> = {
+    gold: { color: '#d4af37' },
+    white: { color: '#ffffff' },
+    black: { color: '#000000', WebkitTextStroke: '0.5px rgba(239,233,222,0.35)' },
+    gradient: { backgroundImage: textGradient.css, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' },
+    custom: { color: settings.textCustomColor },
+  };
+  return (
+    <div role="radiogroup" aria-label="Text colour" className="grid grid-cols-5 gap-2">
+      {textColors.map(c => (
+        <Tile key={c.value} label={c.label} selected={settings.textColor === c.value} onClick={() => onChange({ textColor: c.value })} className="h-14 bg-ink-850 flex flex-col items-center justify-center">
+          <span lang="ar" aria-hidden className="text-[22px] leading-6" style={{ fontFamily: fontStack('Amiri'), ...fills[c.value] }}>ع</span>
+          {/* A strip of the gradient itself: the one option that isn't a single colour. */}
+          <span aria-hidden className="w-7 h-1 my-0.5 rounded-full" style={c.value === 'gradient' ? { backgroundImage: textGradient.css.replace(/\d+deg/, '90deg') } : undefined} />
+          <span className="text-[11px] leading-4 text-fg-3">{c.label}</span>
+        </Tile>
+      ))}
+    </div>
+  );
+}
 
 function TypeControls({ settings, onChange }: ControlPanelProps) {
   const textGradient = textGradients.find(g => g.id === settings.textGradientId) ?? textGradients[0];
@@ -195,22 +262,12 @@ function TypeControls({ settings, onChange }: ControlPanelProps) {
       <Slider id="line-height" label="Line spacing" unit="%" min={120} max={240} value={settings.lineHeight} onChange={v => onChange({ lineHeight: v })} />
 
       <Field label="Colour" value={settings.textColor === 'gradient' ? textGradient.name : undefined}>
-        <Segmented
-          label="Text colour"
-          size="sm"
-          value={settings.textColor}
-          onChange={v => onChange({ textColor: v })}
-          options={textColors.map(c => ({
-            value: c.value,
-            label: (
-              <>
-                <span className="size-3 rounded-full ring-1 ring-inset ring-fg/20" style={{ background: c.swatch }} />
-                {c.label}
-              </>
-            ),
-          }))}
-        />
+        <TextColourPicker settings={settings} onChange={onChange} />
       </Field>
+
+      {settings.textColor === 'custom' && (
+        <ColorPicker label="Text colour" color={settings.textCustomColor} onChange={c => onChange({ textCustomColor: c })} />
+      )}
 
       {settings.textColor === 'gradient' && (
         <div role="radiogroup" aria-label="Text gradient" className="grid grid-cols-8 gap-2">

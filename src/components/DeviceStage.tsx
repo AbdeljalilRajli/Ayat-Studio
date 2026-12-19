@@ -201,7 +201,7 @@ function Phone({ spec, w, h, children }: { spec: PhoneSpec; w: number; h: number
   );
 }
 
-export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Scene; format: OutputFormat; showScreenUi?: boolean }) {
+export function DeviceStage({ scene, format, showScreenUi = false, playing = false }: { scene: Scene; format: OutputFormat; showScreenUi?: boolean; playing?: boolean }) {
   const areaRef = useRef<HTMLDivElement>(null);
   const [screenW, setScreenW] = useState(0);
   const kind = frameKind(format);
@@ -230,7 +230,7 @@ export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Sc
     <div ref={areaRef} className="relative flex-1 min-h-0 w-full flex items-center justify-center">
       {w > 0 && kind === 'phone' && (
         <Phone key={format.id} spec={phone} w={w} h={h}>
-          <WallpaperCanvas scene={scene} width={w} height={h} label={label} />
+          <WallpaperCanvas scene={scene} width={w} height={h} label={label} playing={playing} />
           <LockScreen w={w} show={showScreenUi} />
         </Phone>
       )}
@@ -245,7 +245,7 @@ export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Sc
             }}
           >
             <div className="relative overflow-hidden" style={{ borderRadius: 2 }}>
-              <WallpaperCanvas scene={scene} width={w} height={h} label={label} />
+              <WallpaperCanvas scene={scene} width={w} height={h} label={label} playing={playing} />
               <DesktopUi w={w} show={showScreenUi} />
             </div>
           </div>
@@ -265,6 +265,7 @@ export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Sc
       {w > 0 && kind === 'post' && (
         <WallpaperCanvas
           key={format.id}
+          playing={playing}
           scene={scene}
           width={w}
           height={h}

@@ -197,3 +197,17 @@ export function drawStarPattern(
   }
   ctx.restore();
 }
+
+/**
+ * How far the tiling repeats along x, for a polygon edge `a`. Shifting a pattern by
+ * exactly this much gives the same picture, which is what lets an animated pattern loop.
+ */
+export function tilePeriodX(tiling: TilingId, a: number): number {
+  switch (tiling) {
+    case 'square': return a;
+    case 'hex': return 3 * a;
+    case 'trihex': return 2 * a;
+    case 'octagon': return a * (1 + Math.SQRT2);
+    case 'dodecagon': return a * (3 + Math.sqrt(3));
+  }
+}

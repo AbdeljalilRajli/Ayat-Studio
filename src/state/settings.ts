@@ -8,7 +8,7 @@ import { fontStack, type FontFamily } from '../data/fonts';
 import type { Gradient } from '../render/gradient';
 import { getFormat } from '../data/formats';
 
-export type TextColor = 'gold' | 'white' | 'black' | 'gradient';
+export type TextColor = 'gold' | 'white' | 'black' | 'gradient' | 'custom';
 export type BackgroundMode = 'solid' | 'gradient';
 export type ReferenceStyle = 'plain' | 'caps' | 'hidden';
 
@@ -40,6 +40,8 @@ export interface WallpaperSettings {
   lineHeight: number;
   textColor: TextColor;
   textGradientId: string;
+  /** Used when textColor is 'custom', e.g. a colour picked from the photo. */
+  textCustomColor: string;
   /** Vertical position of the text block: 0 top, 50 centre, 100 bottom. */
   textPosition: number;
   showTranslation: boolean;
@@ -77,6 +79,7 @@ export const defaultSettings: WallpaperSettings = {
   lineHeight: 165,
   textColor: 'gold',
   textGradientId: 'gold',
+  textCustomColor: '#e9dcc0',
   textPosition: 50,
   showTranslation: true,
   translationScale: 100,
@@ -92,7 +95,7 @@ export function withDefaults(partial: Partial<WallpaperSettings>): WallpaperSett
   return { ...defaultSettings, ...partial };
 }
 
-const solidTextColors: Record<Exclude<TextColor, 'gradient'>, string> = {
+const solidTextColors: Record<Exclude<TextColor, 'gradient' | 'custom'>, string> = {
   gold: '#d4af37',
   white: '#ffffff',
   black: '#000000',
@@ -140,6 +143,9 @@ export function resolveScene(s: WallpaperSettings): Scene {
   const gradient = gradients.find(g => g.id === s.gradientId) ?? gradients[0];
   const pattern = getPattern(s.patternId);
   const textGradient = textGradients.find(g => g.id === s.textGradientId) ?? textGradients[0];
+  // With a gradient, the translation and frame take the gradient's own tone (its second stop), not gold.
+  const gradientTone = textGradient.layers[0]?.stops[1]?.color ?? solidTextColors.gold;
+  const solid = s.textColor === 'custom' ? s.textCustomColor : s.textColor === 'gradient' ? gradientTone : solidTextColors[s.textColor];
 
   return {
     verse: currentVerse(s),
@@ -161,8 +167,8 @@ export function resolveScene(s: WallpaperSettings): Scene {
       lineHeight: s.lineHeight / 100,
       fill: s.textColor === 'gradient'
         ? { type: 'gradient', gradient: textGradient.layers }
-        : { type: 'solid', color: solidTextColors[s.textColor] },
-      accent: s.textColor === 'gradient' ? solidTextColors.gold : solidTextColors[s.textColor],
+        : { type: 'solid', color: solid },
+      accent: solid,
       position: s.textPosition / 100,
       showTranslation: s.showTranslation,
       translationScale: s.translationScale / 100,

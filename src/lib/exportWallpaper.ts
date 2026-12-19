@@ -5,9 +5,13 @@ import { renderToCanvas } from '../render/renderWallpaper';
 export type FileType = 'png' | 'jpeg' | 'webp';
 
 export interface ExportOptions {
+  /** A still image, or the animated wallpaper as a video. */
+  kind: 'image' | 'video';
   fileType: FileType;
   /** Multiplier on the format's native size. */
   scale: number;
+  /** Video only: start with the verse writing itself in. */
+  intro: boolean;
 }
 
 export const fileTypes: { id: FileType; label: string; mime: string }[] = [
@@ -42,29 +46,40 @@ export function exportFileName(scene: Scene, format: OutputFormat, options: Expo
   return `ayat-${verse}-${width}x${height}.${ext}`;
 }
 
-/** Render the scene at full resolution with the preview's renderer and download it. */
-export async function exportWallpaper(scene: Scene, format: OutputFormat, options: ExportOptions) {
+/** Render the scene at full resolution with the preview's renderer and encode it. */
+export async function renderBlob(scene: Scene, format: OutputFormat, options: ExportOptions): Promise<Blob> {
   const { width, height } = exportSize(format, options.scale);
   const canvas = await renderToCanvas(scene, width, height);
   const mime = fileTypes.find(t => t.id === options.fileType)?.mime ?? 'image/png';
+  try {
+    return await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The browser could not encode the image.'))), mime, 0.95),
+    );
+  } finally {
+    // Free the large backing store right away.
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
 
-  const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The browser could not encode the image.'))), mime, 0.95),
-  );
-
+export function downloadBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  // Browsers that can't encode the requested type (e.g. WebP in Safari) silently fall back to PNG.
-  const actualType = fileTypes.find(t => t.mime === blob.type)?.id ?? options.fileType;
-  link.download = exportFileName(scene, format, { ...options, fileType: actualType });
+  link.download = name;
   document.body.appendChild(link);
   link.click();
   link.remove();
   // Give the download a moment to start before releasing the memory.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
 
-  // Free the large backing store right away.
-  canvas.width = 0;
-  canvas.height = 0;
+/** The file type a blob really is: browsers that can't encode one (WebP in Safari) fall back to PNG. */
+export function actualFileType(blob: Blob, requested: FileType): FileType {
+  return fileTypes.find(t => t.mime === blob.type)?.id ?? requested;
+}
+
+export async function exportWallpaper(scene: Scene, format: OutputFormat, options: ExportOptions) {
+  const blob = await renderBlob(scene, format, options);
+  downloadBlob(blob, exportFileName(scene, format, { ...options, fileType: actualFileType(blob, options.fileType) }));
 }

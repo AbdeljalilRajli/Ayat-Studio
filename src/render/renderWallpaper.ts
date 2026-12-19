@@ -1,7 +1,8 @@
 import type { Scene } from '../state/settings';
 import { createCanvasGradient, type Gradient } from './gradient';
 import { loadFonts, loadImage } from './assets';
-import { drawStarPattern } from './geometry';
+import { drawStarPattern, tilePeriodX } from './geometry';
+import { lineReveal, STILL, type Motion } from './animation';
 import { drawBorder, frameSafeArea } from './borders';
 
 /**
@@ -214,36 +215,52 @@ function drawBackground(ctx: CanvasRenderingContext2D, scene: Scene, W: number, 
  * the middle out of each band), then blended onto the wallpaper. Drawing the whole
  * area instead of repeating a bitmap tile keeps it seamless and sharp at any size.
  */
-function drawPattern(ctx: CanvasRenderingContext2D, scene: Scene, width: number, height: number, k: number) {
-  if (!scene.pattern) return;
-  const op = scene.pattern.opacity;
-  const soft = Math.min(1, Math.pow(op, 0.65) * 1.25);
-  const strong = Math.max(0, Math.min(1, (op * 100 - 70) / 30)) * 0.9;
-
+/**
+ * Draw the pattern onto its own transparent layer, `margin` units larger than the
+ * wallpaper on every side (animation slides the layer within that margin).
+ */
+function renderPatternLayer(scene: Scene, width: number, height: number, k: number, margin = 0) {
+  const pattern = scene.pattern!;
+  const W = width / k + margin * 2, H = height / k + margin * 2;
   const layer = document.createElement('canvas');
-  layer.width = width;
-  layer.height = height;
-  const lctx = layer.getContext('2d');
-  if (!lctx) return;
-  const W = width / k, H = height / k;
-  // Rotate around the centre, and cover the rotated canvas with a square of its diagonal.
+  layer.width = Math.ceil(W * k);
+  layer.height = Math.ceil(H * k);
+  const lctx = layer.getContext('2d')!;
+  // Rotate around the wallpaper's centre, and cover the rotated area with a square of its diagonal.
   const half = Math.hypot(W, H) / 2;
   lctx.setTransform(k, 0, 0, k, 0, 0);
   lctx.translate(W / 2, H / 2);
-  lctx.rotate((scene.pattern.rotation * Math.PI) / 180);
-  drawStarPattern(lctx, scene.pattern.star, scene.pattern.scale, { x0: -half, y0: -half, x1: half, y1: half }, scene.pattern.color, k);
+  lctx.rotate((pattern.rotation * Math.PI) / 180);
+  drawStarPattern(lctx, pattern.star, pattern.scale, { x0: -half, y0: -half, x1: half, y1: half }, pattern.color, k);
+  return layer;
+}
 
+/** Blend a pattern layer onto the wallpaper: soft light always, plus solid lines at high opacity. */
+function compositePattern(ctx: CanvasRenderingContext2D, scene: Scene, layer: HTMLCanvasElement, x = 0, y = 0) {
+  const op = scene.pattern!.opacity;
+  const soft = Math.min(1, Math.pow(op, 0.65) * 1.25);
+  const strong = Math.max(0, Math.min(1, (op * 100 - 70) / 30)) * 0.9;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = soft;
   ctx.globalCompositeOperation = 'soft-light';
-  ctx.drawImage(layer, 0, 0);
+  ctx.drawImage(layer, x, y);
   if (strong > 0) {
     ctx.globalAlpha = strong;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(layer, 0, 0);
+    ctx.drawImage(layer, x, y);
   }
   ctx.restore();
+}
+
+/**
+ * The star pattern is drawn as vectors onto its own layer (strapwork needs to cut
+ * the middle out of each band), then blended onto the wallpaper. Drawing the whole
+ * area instead of repeating a bitmap tile keeps it seamless and sharp at any size.
+ */
+function drawPattern(ctx: CanvasRenderingContext2D, scene: Scene, width: number, height: number, k: number) {
+  if (!scene.pattern) return;
+  compositePattern(ctx, scene, renderPatternLayer(scene, width, height, k));
 }
 
 let noiseTile: HTMLCanvasElement | null = null;
@@ -320,7 +337,27 @@ function drawVignette(ctx: CanvasRenderingContext2D, amount: number, W: number, 
   ctx.restore();
 }
 
-function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: number, k: number) {
+/** A reusable offscreen canvas the size of the target, for drawing text that is masked or lit. */
+const scratch: HTMLCanvasElement[] = [];
+function layer(ctx: CanvasRenderingContext2D, i: number) {
+  const c = (scratch[i] ??= document.createElement('canvas'));
+  if (c.width !== ctx.canvas.width || c.height !== ctx.canvas.height) {
+    c.width = ctx.canvas.width;
+    c.height = ctx.canvas.height;
+  }
+  const l = c.getContext('2d')!;
+  // A context keeps its state between uses: start every use from a clean one.
+  l.reset?.();
+  l.globalCompositeOperation = 'source-over';
+  l.globalAlpha = 1;
+  l.shadowColor = 'transparent';
+  l.setTransform(1, 0, 0, 1, 0, 0);
+  l.clearRect(0, 0, c.width, c.height);
+  l.setTransform(ctx.getTransform());
+  return l;
+}
+
+function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: number, k: number, motion: Motion = STILL) {
   const layout = layoutText(ctx, scene, W, H);
   const cx = W / 2;
   let y = layout.top + layout.freeSpace * scene.text.position;
@@ -331,33 +368,106 @@ function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: num
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Arabic verse
+  // Arabic verse. Still frames draw straight onto the wallpaper; animated ones go through
+  // a layer so each line can be written in and the light can cross only the letters.
   const ar = layout.arabic;
-  ctx.font = ar.font;
-  ctx.direction = 'rtl';
-  if (fill.type === 'gradient') {
-    const box = { x: cx - ar.width / 2, y, w: ar.width || 1, h: ar.lines.length * ar.lineHeight || 1 };
-    // A single canvas gradient spans the whole block, like background-clip: text.
-    ctx.fillStyle = createCanvasGradient(ctx, fill.gradient[0], box.x, box.y, box.w, box.h);
-  } else {
-    ctx.fillStyle = fill.color;
-    ctx.shadowColor = fill.color === '#ffffff' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)';
-    ctx.shadowOffsetY = 2 * k;
-    ctx.shadowBlur = 8 * k;
-  }
-  for (const line of ar.lines) {
-    ctx.fillText(line, cx, y + ar.lineHeight / 2);
+  const animated = motion !== STILL;
+  const blockTop = y;
+  const blockH = ar.lines.length * ar.lineHeight || 1;
+  const target = animated ? layer(ctx, 0) : ctx;
+  const shadow = (c: CanvasRenderingContext2D) => {
+    if (fill.type === 'gradient') return;
+    c.shadowColor = fill.color === '#ffffff' ? 'rgba(0,0,0,0.5)' : 'rgba(0,0,0,0.3)';
+    c.shadowOffsetY = 2 * k;
+    c.shadowBlur = 8 * k;
+  };
+  const setFill = (c: CanvasRenderingContext2D) => {
+    c.font = ar.font;
+    c.direction = 'rtl';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    if (fill.type === 'gradient') {
+      // A single canvas gradient spans the whole block, like background-clip: text.
+      c.fillStyle = createCanvasGradient(c, fill.gradient[0], cx - ar.width / 2, blockTop, ar.width || 1, blockH);
+    } else {
+      c.fillStyle = fill.color;
+      // Animated text gets its shadow when the finished layer is composited, so light never touches it.
+      if (!animated) shadow(c);
+    }
+  };
+  setFill(target);
+  ar.lines.forEach((line, i) => {
+    const mid = y + ar.lineHeight / 2;
+    const p = animated ? lineReveal(motion.reveal, i, ar.lines.length) : 1;
+    if (p >= 1) {
+      target.fillText(line, cx, mid);
+    } else if (p > 0) {
+      // Write the line in from the right edge, with a soft leading edge, rising slightly.
+      const lw = target.measureText(line).width;
+      const feather = Math.min(60, lw * 0.3);
+      const right = cx + lw / 2 + 4;
+      const edge = right - p * (lw + feather + 8);
+      const l = layer(ctx, 1);
+      setFill(l);
+      l.fillText(line, cx, mid + (1 - p) * 6);
+      l.globalCompositeOperation = 'destination-in';
+      const g = l.createLinearGradient(edge, 0, edge + feather, 0);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,1)');
+      l.shadowColor = 'transparent';
+      l.fillStyle = g;
+      l.fillRect(edge - W, y - ar.lineHeight, W * 3, ar.lineHeight * 3);
+      target.save();
+      target.setTransform(1, 0, 0, 1, 0, 0);
+      target.shadowColor = 'transparent';
+      target.drawImage(l.canvas, 0, 0);
+      target.restore();
+    }
     y += ar.lineHeight;
+  });
+
+  if (animated) {
+    if (motion.sheen !== null) {
+      // A diagonal band of light crossing the letters only, right to left as the verse is read.
+      const span = ar.width + blockH;
+      const x = cx + ar.width / 2 + blockH - motion.sheen * (span + blockH);
+      const g = target.createLinearGradient(x - blockH * 0.6, blockTop, x + blockH * 0.6, blockTop + blockH);
+      g.addColorStop(0, 'rgba(255,250,235,0)');
+      g.addColorStop(0.3, 'rgba(255,250,235,0)');
+      g.addColorStop(0.5, 'rgba(255,250,235,0.85)');
+      g.addColorStop(0.7, 'rgba(255,250,235,0)');
+      g.addColorStop(1, 'rgba(255,250,235,0)');
+      target.save();
+      target.shadowColor = 'transparent';
+      target.globalCompositeOperation = 'source-atop';
+      target.fillStyle = g;
+      target.fillRect(cx - W, blockTop - ar.lineHeight, W * 2, blockH + ar.lineHeight * 2);
+      target.restore();
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    shadow(ctx);
+    ctx.drawImage(target.canvas, 0, 0);
+    ctx.restore();
   }
   ctx.shadowColor = 'transparent';
   ctx.direction = 'ltr';
 
+  // Everything under the verse arrives together, rising a little.
+  const rest = animated ? motion.rest : 1;
+  if (rest <= 0) {
+    ctx.restore();
+    return;
+  }
+  ctx.globalAlpha = rest;
+  ctx.translate(0, (1 - rest) * 10);
+
   // Divider
   y += layout.dividerGap;
-  ctx.globalAlpha = 0.5;
+  ctx.globalAlpha = 0.5 * rest;
   ctx.fillStyle = accent;
   ctx.fillRect(cx - 32, y, 64, 1);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = rest;
   y += 1 + layout.dividerGap;
 
   // Translation
@@ -365,7 +475,7 @@ function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: num
     const t = layout.translation;
     ctx.font = t.font;
     ctx.fillStyle = accent;
-    ctx.globalAlpha = 0.9;
+    ctx.globalAlpha = 0.9 * rest;
     ctx.shadowColor = 'rgba(0,0,0,0.3)';
     ctx.shadowOffsetY = 1 * k;
     ctx.shadowBlur = 4 * k;
@@ -374,7 +484,7 @@ function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: num
       y += t.lineHeight;
     }
     ctx.shadowColor = 'transparent';
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = rest;
   }
 
   // Surah reference
@@ -383,7 +493,7 @@ function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: num
     y += layout.referenceGap;
     ctx.font = r.font;
     ctx.fillStyle = accent;
-    ctx.globalAlpha = 0.7;
+    ctx.globalAlpha = 0.7 * rest;
     // Letter spacing is in text space, so the unit transform scales it like everything else.
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${(scene.text.referenceStyle === 'caps' ? 0.08 : 0.01) * parseFloat(r.font.split(' ')[1])}px`;
     ctx.fillText(r.lines[0], cx, y + r.lineHeight / 2);
@@ -392,6 +502,44 @@ function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: num
 }
 
 // ---------------------------------------------------------------- public API
+
+interface AnimationLayers {
+  base: HTMLCanvasElement;
+  pattern: HTMLCanvasElement | null;
+  /** One tile, in units: the pattern layer's margin and how far it slides per loop. */
+  period: number;
+  over: HTMLCanvasElement;
+}
+
+let animCache: { scene: Scene; assets: SceneAssets; width: number; height: number; layers: AnimationLayers } | null = null;
+
+function animationLayers(scene: Scene, assets: SceneAssets, width: number, height: number, k: number): AnimationLayers {
+  const c = animCache;
+  if (c && c.scene === scene && c.assets === assets && c.width === width && c.height === height) return c.layers;
+  const W = width / k, H = height / k;
+  const blank = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const lctx = canvas.getContext('2d')!;
+    lctx.setTransform(k, 0, 0, k, 0, 0);
+    return lctx;
+  };
+  const base = blank();
+  drawBackground(base, scene, W, H, k, assets);
+  const over = blank();
+  drawVignette(over, scene.vignette, W, H, k);
+  drawBorder(over, scene.border, scene.text.accent, W, H);
+  const period = scene.pattern ? tilePeriodX(scene.pattern.star.tiling, scene.pattern.star.edge * scene.pattern.scale) : 0;
+  const layers = {
+    base: base.canvas,
+    over: over.canvas,
+    period,
+    pattern: scene.pattern ? renderPatternLayer(scene, width, height, k, period) : null,
+  };
+  animCache = { scene, assets, width, height, layers };
+  return layers;
+}
 
 /** Load everything the scene needs (photo, fonts). Safe to call repeatedly: results are cached. */
 export async function prepareScene(scene: Scene): Promise<SceneAssets> {
@@ -407,7 +555,7 @@ export async function prepareScene(scene: Scene): Promise<SceneAssets> {
 }
 
 /** Draw the scene onto a canvas whose backing store is `ctx.canvas.width × height` pixels. */
-export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, assets: SceneAssets) {
+export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, assets: SceneAssets, motion: Motion = STILL) {
   const width = ctx.canvas.width;
   const height = ctx.canvas.height;
   const k = unitScale(width, height);
@@ -419,12 +567,33 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, assets: S
   ctx.clearRect(0, 0, width, height);
   ctx.setTransform(k, 0, 0, k, 0, 0);
 
-  drawBackground(ctx, scene, W, H, k, assets);
-  drawPattern(ctx, scene, width, height, k);
-  drawGrain(ctx, scene.grain, width, height, k);
-  drawVignette(ctx, scene.vignette, W, H, k);
-  drawBorder(ctx, scene.border, scene.text.accent, W, H);
-  drawText(ctx, scene, W, H, k);
+  if (motion === STILL) {
+    drawBackground(ctx, scene, W, H, k, assets);
+    drawPattern(ctx, scene, width, height, k);
+    drawGrain(ctx, scene.grain, width, height, k);
+    drawVignette(ctx, scene.vignette, W, H, k);
+    drawBorder(ctx, scene.border, scene.text.accent, W, H);
+  } else {
+    // Animation: everything but the pattern's position and the text is the same every
+    // frame, so it is drawn once and reused; only the composite happens per frame.
+    const layers = animationLayers(scene, assets, width, height, k);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layers.base, 0, 0);
+    ctx.restore();
+    if (layers.pattern && scene.pattern) {
+      const d = motion.drift * layers.period;
+      const a = (scene.pattern.rotation * Math.PI) / 180;
+      // Sliding along the pattern's own x axis is a plain translation on screen.
+      compositePattern(ctx, scene, layers.pattern, (-layers.period + Math.cos(a) * d) * k, (-layers.period + Math.sin(a) * d) * k);
+    }
+    drawGrain(ctx, scene.grain, width, height, k);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layers.over, 0, 0);
+    ctx.restore();
+  }
+  drawText(ctx, scene, W, H, k, motion);
 
   ctx.restore();
 }
