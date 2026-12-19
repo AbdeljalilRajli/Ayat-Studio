@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Upload, Download, Smartphone, Square, Monitor, Image as ImageIcon, Palette, Type, Frame, BookOpen, Loader2 } from 'lucide-react';
+import { Upload, Download, Image as ImageIcon, Palette, Type, Frame, BookOpen, Loader2 } from 'lucide-react';
 import type { Verse } from '../data/verses';
 import type { Pattern } from '../data/patterns';
 import type { GradientPreset } from '../data/gradients';
@@ -7,8 +7,9 @@ import type { TextGradientPreset } from '../data/textGradients';
 import type { BorderType } from '../data/borders';
 import { borderTypes } from '../data/borders';
 import { ColorPicker } from './ColorPicker';
-
-type FontFamily = 'Amiri' | 'Lateef' | 'Scheherazade' | 'Reem Kufi' | 'Noto Naskh' | 'Cairo' | 'Tajawal' | 'Almarai' | 'Noto Sans Arabic' | 'DM Mono' | 'Ruwudu' | 'IBM Plex Sans Arabic';
+import type { FontFamily } from '../data/fonts';
+import type { OutputFormat } from '../data/formats';
+import { exportSize, fileTypes, isScaleSupported, scales, type ExportOptions } from '../lib/exportWallpaper';
 
 interface SidebarProps {
   verses: Verse[];
@@ -47,7 +48,10 @@ interface SidebarProps {
   onBorderTypeChange: (type: BorderType['id']) => void;
   showTranslation: boolean;
   onShowTranslationChange: (show: boolean) => void;
-  onExport: (ratio: 'story' | 'square' | 'desktop') => void;
+  format: OutputFormat;
+  exportOptions: ExportOptions;
+  onExportOptionsChange: (options: ExportOptions) => void;
+  onExport: () => void;
   isExporting: boolean;
 }
 
@@ -112,6 +116,9 @@ export function Sidebar({
   onBorderTypeChange,
   showTranslation,
   onShowTranslationChange,
+  format,
+  exportOptions,
+  onExportOptionsChange,
   onExport,
   isExporting
 }: SidebarProps) {
@@ -579,37 +586,52 @@ export function Sidebar({
               <Download className="w-4 h-4" />
               Export
             </h2>
-            <span className="text-[11px] text-slate-500">PNG • High quality</span>
+            <span className="text-[11px] text-slate-500 tabular-nums">
+              {format.label} · {exportSize(format, exportOptions.scale).width}×{exportSize(format, exportOptions.scale).height}
+            </span>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {([
-              { ratio: 'story' as const, icon: Smartphone, label: 'Story', sub: '9:16' },
-              { ratio: 'square' as const, icon: Square, label: 'Post', sub: '1:1' },
-              { ratio: 'desktop' as const, icon: Monitor, label: 'Desktop', sub: '16:9' },
-            ]).map(({ ratio, icon: Icon, label, sub }) => (
-              <motion.button
-                key={ratio}
-                onClick={() => !isExporting && onExport(ratio)}
-                disabled={isExporting}
-                whileHover={isExporting ? {} : { scale: 1.03 }}
-                whileTap={isExporting ? {} : { scale: 0.97 }}
-                className={`group flex flex-col items-center gap-1 p-2 rounded-2xl border transition-all ${isExporting
-                  ? 'bg-slate-900/50 border-white/5 opacity-70 cursor-not-allowed'
-                  : 'bg-slate-900/35 border-white/5 hover:border-[#d4af37]/40 hover:bg-[#d4af37]/10 animate-pulse-glow'
-                  }`}
-              >
-                {isExporting ? (
-                  <Loader2 className="w-4 h-4 text-[#d4af37] animate-spin" />
-                ) : (
-                  <Icon className="w-4 h-4 text-[#d4af37] group-hover:scale-110 transition-transform" />
-                )}
-                <span className="text-[11px] text-slate-200 leading-tight">
-                  {isExporting ? 'Exporting...' : label}
-                </span>
-                {!isExporting && <span className="text-[10px] text-slate-500 leading-tight">{sub}</span>}
-              </motion.button>
-            ))}
+          <div className="flex gap-2 mb-2">
+            <div role="radiogroup" aria-label="File type" className="flex flex-1 rounded-xl bg-slate-950/40 border border-white/5 p-0.5">
+              {fileTypes.map(t => (
+                <button
+                  key={t.id}
+                  role="radio"
+                  aria-checked={exportOptions.fileType === t.id}
+                  onClick={() => onExportOptionsChange({ ...exportOptions, fileType: t.id })}
+                  className={`flex-1 rounded-[10px] py-1.5 text-[11px] font-semibold transition-colors ${exportOptions.fileType === t.id ? 'bg-[#d4af37]/15 text-[#d4af37]' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div role="radiogroup" aria-label="Resolution" className="flex rounded-xl bg-slate-950/40 border border-white/5 p-0.5">
+              {scales.map(s => {
+                const supported = isScaleSupported(format, s);
+                return (
+                  <button
+                    key={s}
+                    role="radio"
+                    aria-checked={exportOptions.scale === s}
+                    disabled={!supported}
+                    title={supported ? `${exportSize(format, s).width}×${exportSize(format, s).height}` : 'Too large for the browser to render'}
+                    onClick={() => onExportOptionsChange({ ...exportOptions, scale: s })}
+                    className={`w-9 rounded-[10px] py-1.5 text-[11px] font-semibold transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${exportOptions.scale === s ? 'bg-[#d4af37]/15 text-[#d4af37]' : 'text-slate-400 hover:text-slate-200'}`}
+                  >
+                    {s}×
+                  </button>
+                );
+              })}
+            </div>
           </div>
+          <motion.button
+            onClick={() => !isExporting && onExport()}
+            disabled={isExporting}
+            whileTap={isExporting ? {} : { scale: 0.98 }}
+            className="w-full flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold bg-[#d4af37] text-slate-950 hover:bg-[#e0bd4a] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            {isExporting ? 'Rendering…' : 'Download wallpaper'}
+          </motion.button>
         </motion.div>
       </div>
     </aside>

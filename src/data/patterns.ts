@@ -4,6 +4,12 @@ export interface Pattern {
   css: string;
 }
 
+/** The SVG file behind a pattern, or null for "none". */
+export function patternSrc(pattern: Pattern): string | null {
+  const match = pattern.css.match(/url\(['"]?(.*?)['"]?\)/);
+  return match ? match[1] : null;
+}
+
 export const patterns: Pattern[] = [
   {
     id: "none",
