@@ -31,9 +31,9 @@ const today = new Date();
 const lockDate = today.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** The phone's lock screen on top of the wallpaper, to check the verse clears the clock. Preview only. */
-function LockScreen({ w }: { w: number }) {
+function LockScreen({ w, show }: { w: number; show: boolean }) {
   return (
-    <div aria-hidden className="absolute inset-0 pointer-events-none text-white select-none animate-[pop_220ms_var(--ease-calm)]" style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
+    <div aria-hidden className={`absolute inset-0 pointer-events-none text-white select-none transition-opacity duration-200 ease-calm ${show ? 'opacity-100' : 'opacity-0'}`} style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
       <div className="absolute inset-x-0 text-center" style={{ top: w * 0.17 }}>
         <div style={{ fontSize: w * 0.05, fontWeight: 500, opacity: 0.9 }}>{lockDate}</div>
         <div style={{ fontSize: w * 0.24, fontWeight: 600, lineHeight: 1, letterSpacing: '-0.02em', opacity: 0.92 }}>9:41</div>
@@ -51,10 +51,10 @@ function LockScreen({ w }: { w: number }) {
 }
 
 /** A menu bar and dock on top of the wallpaper, to check nothing important hides behind them. Preview only. */
-function DesktopUi({ w }: { w: number }) {
+function DesktopUi({ w, show }: { w: number; show: boolean }) {
   const bar = Math.max(8, w * 0.018);
   return (
-    <div aria-hidden className="absolute inset-0 pointer-events-none select-none animate-[pop_220ms_var(--ease-calm)]">
+    <div aria-hidden className={`absolute inset-0 pointer-events-none select-none transition-opacity duration-200 ease-calm ${show ? 'opacity-100' : 'opacity-0'}`}>
       <div className="absolute inset-x-0 top-0 bg-black/30 backdrop-blur-sm flex items-center gap-[1.2%] px-[1%]" style={{ height: bar }}>
         {[0.9, 2.2, 1.4, 1.6, 1.2].map((len, i) => (
           <span key={i} className="rounded-full bg-white/70" style={{ width: bar * len, height: bar * 0.3 }} />
@@ -101,13 +101,13 @@ export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Sc
     <div ref={areaRef} className="relative flex-1 min-h-0 w-full flex items-center justify-center">
       {w > 0 && kind === 'phone' && (
         <div
-          key={kind}
+          key={format.id}
           className="relative bg-[#0b0a09] ring-1 ring-fg/10 shadow-[0_24px_64px_rgba(0,0,0,0.5)] animate-[settle_400ms_var(--ease-calm)]"
           style={{ padding: w * PHONE.bezel, borderRadius: w * (PHONE.radius + PHONE.bezel) }}
         >
           <div className="relative overflow-hidden" style={{ borderRadius: w * PHONE.radius }}>
             <WallpaperCanvas scene={scene} width={w} height={h} label={label} />
-            {showScreenUi && <LockScreen w={w} />}
+            <LockScreen w={w} show={showScreenUi} />
           </div>
           <div
             aria-hidden
@@ -122,7 +122,7 @@ export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Sc
       )}
 
       {w > 0 && kind === 'monitor' && (
-        <div key={kind} className="flex flex-col items-center animate-[settle_400ms_var(--ease-calm)]">
+        <div key={format.id} className="flex flex-col items-center animate-[settle_400ms_var(--ease-calm)]">
           <div
             className="bg-[#0b0a09] ring-1 ring-fg/10 shadow-[0_24px_64px_rgba(0,0,0,0.45)]"
             style={{
@@ -132,7 +132,7 @@ export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Sc
           >
             <div className="relative overflow-hidden" style={{ borderRadius: 2 }}>
               <WallpaperCanvas scene={scene} width={w} height={h} label={label} />
-              {showScreenUi && <DesktopUi w={w} />}
+              <DesktopUi w={w} show={showScreenUi} />
             </div>
           </div>
           <div
@@ -150,7 +150,7 @@ export function DeviceStage({ scene, format, showScreenUi = false }: { scene: Sc
 
       {w > 0 && kind === 'post' && (
         <WallpaperCanvas
-          key={kind}
+          key={format.id}
           scene={scene}
           width={w}
           height={h}

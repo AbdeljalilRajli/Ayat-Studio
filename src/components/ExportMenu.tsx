@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Download, Loader2 } from 'lucide-react';
+import { Check, ChevronDown, Download, Loader2 } from 'lucide-react';
 import type { OutputFormat } from '../data/formats';
 import { exportSize, fileTypes, isScaleSupported, scales, type ExportOptions } from '../lib/exportWallpaper';
 import { Segmented } from './ui';
@@ -8,13 +8,27 @@ interface ExportMenuProps {
   format: OutputFormat;
   options: ExportOptions;
   onOptionsChange: (options: ExportOptions) => void;
-  onExport: () => void;
+  /** Resolves true once the file has been handed to the browser. */
+  onExport: () => Promise<boolean>;
   isExporting: boolean;
 }
 
 /** The one primary action, with its file options one click away. */
 export function ExportMenu({ format, options, onOptionsChange, onExport, isExporting }: ExportMenuProps) {
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(savedTimer.current), []);
+
+  const download = async () => {
+    window.clearTimeout(savedTimer.current);
+    setSaved(false);
+    if (await onExport()) {
+      setSaved(true);
+      savedTimer.current = window.setTimeout(() => setSaved(false), 1800);
+    }
+  };
+  const state = isExporting ? 'rendering' : saved ? 'saved' : 'idle';
   const rootRef = useRef<HTMLDivElement>(null);
   const size = exportSize(format, options.scale);
   const typeLabel = fileTypes.find(t => t.id === options.fileType)?.label ?? 'PNG';
@@ -46,14 +60,18 @@ export function ExportMenu({ format, options, onOptionsChange, onExport, isExpor
 
       <button
         type="button"
-        onClick={onExport}
+        onClick={download}
         disabled={isExporting}
-        className="flex items-center gap-2 h-9 px-4 rounded-[10px] bg-gold text-ink-950 text-[13px] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-gold-hover active:scale-[0.98] transition-[background-color,transform] duration-150 ease-calm disabled:opacity-70 disabled:cursor-wait"
+        aria-live="polite"
+        className="flex items-center justify-center gap-2 min-w-[118px] h-9 px-4 rounded-[10px] bg-gold text-ink-950 text-[13px] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-gold-hover active:scale-[0.98] transition-[background-color,transform] duration-150 ease-calm disabled:opacity-70 disabled:cursor-wait"
       >
-        {isExporting
-          ? <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />
-          : <Download className="size-4" strokeWidth={1.75} />}
-        {isExporting ? 'Rendering' : 'Download'}
+        {/* Keyed so each state rises in, instead of the label silently swapping. */}
+        <span key={state} className="flex items-center gap-2 animate-[pop_180ms_var(--ease-calm)]">
+          {state === 'rendering' && <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />}
+          {state === 'saved' && <Check className="size-4" strokeWidth={2} />}
+          {state === 'idle' && <Download className="size-4" strokeWidth={1.75} />}
+          {state === 'rendering' ? 'Rendering' : state === 'saved' ? 'Saved' : 'Download'}
+        </span>
       </button>
 
       {open && (

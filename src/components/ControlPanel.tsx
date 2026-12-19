@@ -321,10 +321,10 @@ export function ControlPanel({ settings, onChange, onLoad }: ControlPanelProps &
       <div className="hidden lg:flex items-center h-14 px-4 border-b border-fg/8 shrink-0">
         <Wordmark />
       </div>
-      <div className="lg:flex-1 lg:overflow-y-auto">
+      <div className="lg:flex-1 lg:overflow-y-auto enter-stagger">
         <Section
           title="Verse"
-          aside={verse.surah && <span className="text-xs text-fg-3"><VerseRef surah={verse.surah} reference={verse.reference} /></span>}
+          aside={verse.surah && <span key={verse.id + verse.reference} className="text-xs text-fg-3 animate-[pop_220ms_var(--ease-calm)]"><VerseRef surah={verse.surah} reference={verse.reference} /></span>}
         >
           <VersePicker settings={settings} onChange={onChange} />
         </Section>

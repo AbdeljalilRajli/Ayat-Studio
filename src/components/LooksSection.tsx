@@ -116,7 +116,7 @@ export function LooksSection({ settings, onChange, onLoad }: LooksSectionProps) 
           {saved && saved.length > 0 && (
             <div className="grid grid-cols-3 gap-2">
               {saved.map(d => (
-                <div key={d.id} className="group relative">
+                <div key={d.id} className="group relative animate-[pop_220ms_var(--ease-calm)]">
                   <button
                     type="button"
                     onClick={() => onLoad(d.settings)}

@@ -53,9 +53,11 @@ function App() {
     setExportError(null);
     try {
       await exportWallpaper(scene, format, exportOptions);
+      return true;
     } catch (error) {
       console.error('Export failed:', error);
       setExportError('The wallpaper could not be rendered. Try a smaller resolution.');
+      return false;
     } finally {
       setIsExporting(false);
     }

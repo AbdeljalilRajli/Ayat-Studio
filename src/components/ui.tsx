@@ -34,9 +34,21 @@ interface SegmentedProps<T extends string | number> {
   size?: 'sm' | 'md';
 }
 
+/**
+ * Options in a track. One indicator slides to the chosen option, so the eye sees
+ * where the choice moved from, not just where it landed.
+ */
 export function Segmented<T extends string | number>({ label, value, options, onChange, size = 'md' }: SegmentedProps<T>) {
+  const index = options.findIndex(o => o.value === value);
   return (
-    <div role="radiogroup" aria-label={label} className="flex p-0.5 rounded-[10px] bg-ink-800">
+    <div role="radiogroup" aria-label={label} className="relative flex p-0.5 rounded-[10px] bg-ink-800">
+      {index >= 0 && (
+        <span
+          aria-hidden
+          className="absolute top-0.5 bottom-0.5 left-0.5 rounded-lg bg-ink-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-transform duration-[220ms] ease-travel"
+          style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
+        />
+      )}
       {options.map(o => {
         const active = o.value === value;
         return (
@@ -48,10 +60,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
             disabled={o.disabled}
             title={o.title}
             onClick={() => onChange(o.value)}
-            className={`flex-1 flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 ease-calm disabled:opacity-35 disabled:cursor-not-allowed ${size === 'sm' ? 'h-7 px-2 text-xs' : 'h-8 px-3 text-[13px]'} ${active
-              ? 'bg-ink-700 text-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-              : 'text-fg-3 hover:text-fg-2'
-              }`}
+            className={`relative flex-1 flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 ease-calm disabled:opacity-35 disabled:cursor-not-allowed ${size === 'sm' ? 'h-7 px-2 text-xs' : 'h-8 px-3 text-[13px]'} ${active ? 'text-fg' : 'text-fg-3 hover:text-fg-2'}`}
           >
             {o.label}
           </button>

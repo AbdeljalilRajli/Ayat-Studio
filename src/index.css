@@ -23,7 +23,9 @@
   --color-gold: #d4af37;
   --color-gold-hover: #ddbb4d;
 
+  /* Motion: one curve for arriving and responding, one for travelling between two places (see src/lib/motion.ts). */
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 :root {
@@ -115,6 +117,16 @@ input[type="range"].slider:focus-visible {
   to { opacity: 1; transform: none; }
 }
 
+/* The one entrance on load: panel sections rise in, a few frames apart, top to bottom. */
+.enter-stagger > section {
+  animation: settle 400ms var(--ease-calm) both;
+}
+.enter-stagger > section:nth-child(2) { animation-delay: 40ms; }
+.enter-stagger > section:nth-child(3) { animation-delay: 80ms; }
+.enter-stagger > section:nth-child(4) { animation-delay: 120ms; }
+.enter-stagger > section:nth-child(5) { animation-delay: 160ms; }
+.enter-stagger > section:nth-child(n + 6) { animation-delay: 200ms; }
+
 /* Arabic never takes letter spacing. */
 [lang="ar"] {
   letter-spacing: 0;
@@ -126,5 +138,6 @@ input[type="range"].slider:focus-visible {
   *::after {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
+    animation-delay: 0ms !important;
   }
 }
