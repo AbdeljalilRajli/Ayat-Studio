@@ -216,26 +216,28 @@ const textColors: { value: TextColor; label: string }[] = [
   { value: 'custom', label: 'Custom' },
 ];
 
-/**
- * Each option shows a letter written in that colour, so a gradient reads as a gradient
- * (it runs across the letter) and is never mistaken for flat gold.
- */
+/** Each option is a swatch of exactly what the text will get. */
 function TextColourPicker({ settings, onChange }: ControlPanelProps) {
   const textGradient = textGradients.find(g => g.id === settings.textGradientId) ?? textGradients[0];
-  const fills: Record<TextColor, React.CSSProperties> = {
-    gold: { color: '#d4af37' },
-    white: { color: '#ffffff' },
-    black: { color: '#000000', WebkitTextStroke: '0.5px rgba(239,233,222,0.35)' },
-    gradient: { backgroundImage: textGradient.css, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' },
-    custom: { color: settings.textCustomColor },
+  const swatch: Record<TextColor, React.CSSProperties> = {
+    gold: { background: '#d4af37' },
+    white: { background: '#ffffff' },
+    black: { background: '#000000' },
+    gradient: { backgroundImage: textGradient.css.replace(/\d+deg/, '135deg') },
+    custom: { background: settings.textCustomColor },
   };
   return (
     <div role="radiogroup" aria-label="Text colour" className="grid grid-cols-5 gap-2">
       {textColors.map(c => (
-        <Tile key={c.value} label={c.label} selected={settings.textColor === c.value} onClick={() => onChange({ textColor: c.value })} className="h-14 bg-ink-850 flex flex-col items-center justify-center">
-          <span lang="ar" aria-hidden className="text-[22px] leading-6" style={{ fontFamily: fontStack('Amiri'), ...fills[c.value] }}>ع</span>
-          {/* A strip of the gradient itself: the one option that isn't a single colour. */}
-          <span aria-hidden className="w-7 h-1 my-0.5 rounded-full" style={c.value === 'gradient' ? { backgroundImage: textGradient.css.replace(/\d+deg/, '90deg') } : undefined} />
+        <Tile key={c.value} label={c.label} selected={settings.textColor === c.value} onClick={() => onChange({ textColor: c.value })} className="h-14 bg-ink-850 flex flex-col items-center justify-center gap-1.5">
+          {c.value === 'custom' ? (
+            // Its current colour inside a rainbow ring: the usual sign for "pick any colour".
+            <span aria-hidden className="grid place-items-center size-5 rounded-full" style={{ background: 'conic-gradient(#e5484d, #f5a524, #e9d04a, #46a758, #3e8ed0, #8e4ec6, #e5484d)' }}>
+              <span className="size-3 rounded-full ring-2 ring-ink-850" style={swatch.custom} />
+            </span>
+          ) : (
+            <span aria-hidden className="size-5 rounded-full ring-1 ring-inset ring-fg/25" style={swatch[c.value]} />
+          )}
           <span className="text-[11px] leading-4 text-fg-3">{c.label}</span>
         </Tile>
       ))}
