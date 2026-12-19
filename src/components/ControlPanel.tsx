@@ -216,14 +216,15 @@ const textColors: { value: TextColor; label: string }[] = [
   { value: 'custom', label: 'Custom' },
 ];
 
-/** Each option is a swatch of exactly what the text will get. */
+/** Each option is a swatch of its colour; Gradient always shows a sweep so it never looks like a solid. */
 function TextColourPicker({ settings, onChange }: ControlPanelProps) {
-  const textGradient = textGradients.find(g => g.id === settings.textGradientId) ?? textGradients[0];
   const swatch: Record<TextColor, React.CSSProperties> = {
     gold: { background: '#d4af37' },
     white: { background: '#ffffff' },
     black: { background: '#000000' },
-    gradient: { backgroundImage: textGradient.css.replace(/\d+deg/, '135deg') },
+    // A fixed multi-colour sweep, so the option always reads as "a gradient". The chosen
+    // gradient (which may be silver, close to white) shows in the grid below.
+    gradient: { backgroundImage: 'linear-gradient(135deg, #f5c84c 10%, #e0607e 50%, #6b5bd6 90%)' },
     custom: { background: settings.textCustomColor },
   };
   return (
