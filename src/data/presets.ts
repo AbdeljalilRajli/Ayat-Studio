@@ -23,6 +23,11 @@ const base: Partial<WallpaperSettings> = {
 
 export const presets: Preset[] = [
   {
+    id: 'fajr',
+    name: 'Fajr',
+    look: { ...base, backgroundMode: 'gradient', gradientId: 'fajr', patternId: 'lace', patternOpacity: 10, patternColor: '#ffe9d6', patternScale: 130, vignette: 30, fontFamily: 'Scheherazade', fontSize: 52, textColor: 'custom', textCustomColor: '#fff4e6', borderType: 'rule', textPosition: 38 },
+  },
+  {
     id: 'emerald',
     name: 'Emerald',
     look: { ...base, backgroundMode: 'gradient', gradientId: 'emerald-night', patternId: 'khatam', patternOpacity: 22, patternColor: '#d4af37', vignette: 50, fontFamily: 'Amiri', fontSize: 48, textColor: 'gold', borderType: 'corners' },
@@ -56,11 +61,6 @@ export const presets: Preset[] = [
     id: 'ramadan',
     name: 'Ramadan',
     look: { ...base, backgroundMode: 'gradient', gradientId: 'maghrib', backgroundColor: '#1b1026', patternId: 'six-stars', patternOpacity: 18, patternColor: '#e0bfb8', vignette: 55, fontFamily: 'Lateef', fontSize: 64, textColor: 'gradient', textGradientId: 'rose-gold', borderType: 'lobed' },
-  },
-  {
-    id: 'fajr',
-    name: 'Fajr',
-    look: { ...base, backgroundMode: 'gradient', gradientId: 'fajr', patternId: 'lace', patternOpacity: 10, patternColor: '#ffe9d6', patternScale: 130, vignette: 30, fontFamily: 'Scheherazade', fontSize: 52, textColor: 'custom', textCustomColor: '#fff4e6', borderType: 'rule', textPosition: 38 },
   },
   {
     id: 'kiswa',

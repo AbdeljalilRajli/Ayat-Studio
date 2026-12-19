@@ -7,6 +7,7 @@ import { textGradients } from '../data/textGradients';
 import { fontStack, type FontFamily } from '../data/fonts';
 import type { Gradient } from '../render/gradient';
 import { getFormat } from '../data/formats';
+import { presets } from '../data/presets';
 
 export type TextColor = 'gold' | 'white' | 'black' | 'gradient' | 'custom';
 export type BackgroundMode = 'solid' | 'gradient';
@@ -54,7 +55,7 @@ export interface WallpaperSettings {
   formatId: string;
 }
 
-export const defaultSettings: WallpaperSettings = {
+const baseSettings: WallpaperSettings = {
   verse: featuredVerses[0],
   verseMode: 'quran',
   customVerse: { id: 'custom', arabic: '', translation: '', surah: '', reference: '' },
@@ -88,6 +89,12 @@ export const defaultSettings: WallpaperSettings = {
 
   borderType: 'corners',
   formatId: 'story',
+};
+
+/** A new visitor starts with the Fajr look: dawn sky, light text, a quiet lace pattern. */
+export const defaultSettings: WallpaperSettings = {
+  ...baseSettings,
+  ...(presets.find(p => p.id === 'fajr')?.look ?? {}),
 };
 
 /** Older saved designs may miss newer fields; fill them from the defaults. */
