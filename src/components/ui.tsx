@@ -45,7 +45,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
       {index >= 0 && (
         <span
           aria-hidden
-          className="absolute top-0.5 bottom-0.5 left-0.5 rounded-lg bg-ink-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-transform duration-[220ms] ease-travel"
+          className="absolute top-0.5 bottom-0.5 left-0.5 rounded-lg bg-ink-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-transform duration-[230ms] ease-glide"
           style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${index * 100}%)` }}
         />
       )}

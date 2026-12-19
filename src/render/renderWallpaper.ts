@@ -1,7 +1,8 @@
 import type { Scene } from '../state/settings';
 import { createCanvasGradient, type Gradient } from './gradient';
-import { loadFonts, loadImage, loadPatternTile } from './assets';
-import { drawBorder } from './borders';
+import { loadFonts, loadImage } from './assets';
+import { drawStarPattern } from './geometry';
+import { drawBorder, frameSafeArea } from './borders';
 
 /**
  * The single wallpaper renderer. The live preview and every export call this same
@@ -13,12 +14,10 @@ import { drawBorder } from './borders';
  */
 export const UNITS_SHORT_EDGE = 540;
 
-const PATTERN_TILE = 120;
 const LATIN_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 export interface SceneAssets {
   image: HTMLImageElement | null;
-  tile: HTMLCanvasElement | null;
 }
 
 const unitScale = (width: number, height: number) => Math.min(width, height) / UNITS_SHORT_EDGE;
@@ -75,12 +74,12 @@ function referenceText(scene: Scene): string {
 }
 
 function layoutText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: number): Layout {
-  const framed = scene.border !== 'none';
-  const padX = framed ? 64 : 40;
-  const padY = framed ? 72 : 40;
-  const top = Math.max(padY, H * scene.text.topReserve);
+  // Each frame says where text may go, so verses never run into an arch or a band.
+  const safe = frameSafeArea(scene.border, W, H);
+  const padX = safe.side;
+  const top = Math.max(safe.top, H * scene.text.topReserve);
   const contentWidth = W - padX * 2;
-  const availableHeight = H - top - padY;
+  const availableHeight = H - top - safe.bottom;
 
   const build = (fit: number): Omit<Layout, 'top' | 'freeSpace'> => {
     const arabicSize = scene.text.fontSize * fit;
@@ -210,34 +209,39 @@ function drawBackground(ctx: CanvasRenderingContext2D, scene: Scene, W: number, 
   }
 }
 
-function drawPattern(ctx: CanvasRenderingContext2D, scene: Scene, width: number, height: number, k: number, assets: SceneAssets) {
-  if (!scene.pattern || !assets.tile) return;
+/**
+ * The star pattern is drawn as vectors onto its own layer (strapwork needs to cut
+ * the middle out of each band), then blended onto the wallpaper. Drawing the whole
+ * area instead of repeating a bitmap tile keeps it seamless and sharp at any size.
+ */
+function drawPattern(ctx: CanvasRenderingContext2D, scene: Scene, width: number, height: number, k: number) {
+  if (!scene.pattern) return;
   const op = scene.pattern.opacity;
   const soft = Math.min(1, Math.pow(op, 0.65) * 1.25);
   const strong = Math.max(0, Math.min(1, (op * 100 - 70) / 30)) * 0.9;
 
-  const pattern = ctx.createPattern(assets.tile, 'repeat');
-  if (!pattern) return;
-  // The tile was rasterised at a whole number of pixels; scale it to the exact tile size.
-  const exact = PATTERN_TILE * scene.pattern.scale * k;
-  // Rotate around the centre of the wallpaper so the pattern turns in place.
-  pattern.setTransform(
-    new DOMMatrix()
-      .translate(width / 2, height / 2)
-      .rotate(scene.pattern.rotation)
-      .scale(exact / assets.tile.width),
-  );
+  const layer = document.createElement('canvas');
+  layer.width = width;
+  layer.height = height;
+  const lctx = layer.getContext('2d');
+  if (!lctx) return;
+  const W = width / k, H = height / k;
+  // Rotate around the centre, and cover the rotated canvas with a square of its diagonal.
+  const half = Math.hypot(W, H) / 2;
+  lctx.setTransform(k, 0, 0, k, 0, 0);
+  lctx.translate(W / 2, H / 2);
+  lctx.rotate((scene.pattern.rotation * Math.PI) / 180);
+  drawStarPattern(lctx, scene.pattern.star, scene.pattern.scale, { x0: -half, y0: -half, x1: half, y1: half }, scene.pattern.color, k);
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = pattern;
   ctx.globalAlpha = soft;
   ctx.globalCompositeOperation = 'soft-light';
-  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(layer, 0, 0);
   if (strong > 0) {
     ctx.globalAlpha = strong;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(layer, 0, 0);
   }
   ctx.restore();
 }
@@ -389,19 +393,17 @@ function drawText(ctx: CanvasRenderingContext2D, scene: Scene, W: number, H: num
 
 // ---------------------------------------------------------------- public API
 
-/** Load everything the scene needs at this pixel size. Safe to call repeatedly: results are cached. */
-export async function prepareScene(scene: Scene, width: number, height: number): Promise<SceneAssets> {
-  const k = unitScale(width, height);
+/** Load everything the scene needs (photo, fonts). Safe to call repeatedly: results are cached. */
+export async function prepareScene(scene: Scene): Promise<SceneAssets> {
   const fonts = [
     `400 ${scene.text.fontSize}px ${scene.text.fontFamily}`,
     `300 16px ${LATIN_STACK}`,
   ];
-  const [image, tile] = await Promise.all([
+  const [image] = await Promise.all([
     scene.background.image ? loadImage(scene.background.image).catch(() => null) : null,
-    scene.pattern ? loadPatternTile(scene.pattern.src, scene.pattern.color, PATTERN_TILE * scene.pattern.scale * k).catch(() => null) : null,
     loadFonts(fonts, scene.verse.arabic + scene.verse.translation),
   ]);
-  return { image, tile };
+  return { image };
 }
 
 /** Draw the scene onto a canvas whose backing store is `ctx.canvas.width × height` pixels. */
@@ -418,7 +420,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, assets: S
   ctx.setTransform(k, 0, 0, k, 0, 0);
 
   drawBackground(ctx, scene, W, H, k, assets);
-  drawPattern(ctx, scene, width, height, k, assets);
+  drawPattern(ctx, scene, width, height, k);
   drawGrain(ctx, scene.grain, width, height, k);
   drawVignette(ctx, scene.vignette, W, H, k);
   drawBorder(ctx, scene.border, scene.text.accent, W, H);
@@ -432,7 +434,7 @@ export async function renderToCanvas(scene: Scene, width: number, height: number
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const assets = await prepareScene(scene, width, height);
+  const assets = await prepareScene(scene);
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas is not available in this browser.');
   drawScene(ctx, scene, assets);

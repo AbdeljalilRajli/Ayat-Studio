@@ -5,64 +5,13 @@ export interface BorderType {
 }
 
 export const borderTypes: BorderType[] = [
-  {
-    id: 'none',
-    name: 'None',
-    description: 'No border'
-  },
-  {
-    id: 'simple',
-    name: 'Simple',
-    description: 'Clean thin border'
-  },
-  {
-    id: 'ornate-corners',
-    name: 'Ornate Corners',
-    description: 'Decorative corner accents'
-  },
-  {
-    id: 'geometric',
-    name: 'Geometric',
-    description: 'Islamic geometric patterns at corners'
-  },
-  {
-    id: 'double',
-    name: 'Double Frame',
-    description: 'Double line border'
-  },
-  {
-    id: 'mosque',
-    name: 'Mosque Arch',
-    description: 'Mosque-inspired top arch'
-  },
-  {
-    id: 'andalusian',
-    name: 'Andalusian',
-    description: 'Moorish horseshoe arches and intricate patterns'
-  },
-  {
-    id: 'moroccan',
-    name: 'Moroccan Zellige',
-    description: 'Traditional Moroccan tile-inspired geometric border'
-  },
-  {
-    id: 'islamic-lattice',
-    name: 'Islamic Lattice',
-    description: 'Eight-pointed star and interlacing geometric patterns'
-  },
-  {
-    id: 'mihrab-frame',
-    name: 'Mihrab Frame',
-    description: 'Top mihrab arch with subtle side pillar accents'
-  },
-  {
-    id: 'safavid-stars',
-    name: 'Safavid Stars',
-    description: 'Double frame with eight-pointed star medallions'
-  },
-  {
-    id: 'crescent-chain',
-    name: 'Crescent Chain',
-    description: 'Linked crescents and center medallion ornaments'
-  }
+  { id: 'none', name: 'None', description: 'No frame' },
+  { id: 'rule', name: 'Hairline', description: 'A single fine rule' },
+  { id: 'double', name: 'Double rule', description: 'Two rules with star corners, as on a mushaf page' },
+  { id: 'corners', name: 'Star corners', description: 'Eight-pointed stars at the corners' },
+  { id: 'medallion', name: 'Shamsa', description: 'Double rule with star medallions' },
+  { id: 'band', name: 'Tile band', description: 'A border of khatam strapwork' },
+  { id: 'mihrab', name: 'Mihrab', description: 'Pointed arch with strapwork spandrels' },
+  { id: 'lobed', name: 'Lobed arch', description: 'Polylobed arch, as in Andalusian and Maghrebi mosques' },
+  { id: 'horseshoe', name: 'Córdoba', description: 'Horseshoe arch with voussoirs inside its alfiz' },
 ];

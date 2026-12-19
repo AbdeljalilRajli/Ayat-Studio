@@ -87,7 +87,7 @@ export function LooksSection({ settings, onChange, onLoad }: LooksSectionProps) 
       />
 
       {tab === 'presets' && (
-        <div role="radiogroup" aria-label="Presets" className="grid grid-cols-4 gap-2">
+        <div role="radiogroup" aria-label="Presets" className="grid grid-cols-4 gap-2 cascade">
           {presets.map(p => (
             <div key={p.id} className="flex flex-col gap-1">
               <Tile label={p.name} selected={isActive(p.look)} onClick={() => onChange(p.look)} className="aspect-[9/16] bg-ink-850">
@@ -116,7 +116,7 @@ export function LooksSection({ settings, onChange, onLoad }: LooksSectionProps) 
           {saved && saved.length > 0 && (
             <div className="grid grid-cols-3 gap-2">
               {saved.map(d => (
-                <div key={d.id} className="group relative animate-[pop_220ms_var(--ease-calm)]">
+                <div key={d.id} className="group relative motion-rise">
                   <button
                     type="button"
                     onClick={() => onLoad(d.settings)}

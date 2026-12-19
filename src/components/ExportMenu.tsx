@@ -66,9 +66,10 @@ export function ExportMenu({ format, options, onOptionsChange, onExport, isExpor
         className="flex items-center justify-center gap-2 min-w-[118px] h-9 px-4 rounded-[10px] bg-gold text-ink-950 text-[13px] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] hover:bg-gold-hover active:scale-[0.98] transition-[background-color,transform] duration-150 ease-calm disabled:opacity-70 disabled:cursor-wait"
       >
         {/* Keyed so each state rises in, instead of the label silently swapping. */}
-        <span key={state} className="flex items-center gap-2 animate-[pop_180ms_var(--ease-calm)]">
+        <span key={state} className="flex items-center gap-2 motion-rise">
           {state === 'rendering' && <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />}
-          {state === 'saved' && <Check className="size-4" strokeWidth={2} />}
+          {/* The app's one overshoot: the file is saved. */}
+          {state === 'saved' && <Check className="size-4 motion-lean" strokeWidth={2} />}
           {state === 'idle' && <Download className="size-4" strokeWidth={1.75} />}
           {state === 'rendering' ? 'Rendering' : state === 'saved' ? 'Saved' : 'Download'}
         </span>
@@ -78,7 +79,7 @@ export function ExportMenu({ format, options, onOptionsChange, onExport, isExpor
         <div
           role="dialog"
           aria-label="Export options"
-          className="absolute end-0 top-full mt-2 z-40 w-64 p-3 rounded-xl bg-ink-850 ring-1 ring-fg/10 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col gap-3 animate-[pop_180ms_var(--ease-calm)]"
+          className="absolute end-0 top-full mt-2 z-40 w-64 p-3 rounded-xl bg-ink-850 ring-1 ring-fg/10 shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex flex-col gap-3 motion-pop"
         >
           <div className="flex flex-col gap-2">
             <span className="text-xs text-fg-2">File type</span>

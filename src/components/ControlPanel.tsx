@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { Ban, ImagePlus, X } from 'lucide-react';
-import { patterns } from '../data/patterns';
+import { getPattern, patterns, type Pattern } from '../data/patterns';
+import { drawStarPattern } from '../render/geometry';
 import { gradients } from '../data/gradients';
 import { textGradients } from '../data/textGradients';
 import { borderTypes } from '../data/borders';
 import { fontFamilies, fontStack, type FontFamily } from '../data/fonts';
-import { drawBorder } from '../render/borders';
+import { drawBorder, frameAlias } from '../render/borders';
 import { getFormat } from '../data/formats';
 import { currentVerse, type TextColor, type WallpaperSettings } from '../state/settings';
 import { ColorPicker } from './ColorPicker';
@@ -103,27 +104,36 @@ function BackgroundControls({ settings, onChange }: ControlPanelProps) {
 
 // ---------------------------------------------------------------- pattern
 
+/** A swatch of a star pattern, drawn by the same geometry the wallpaper uses. */
+function PatternSwatch({ pattern, color }: { pattern: Pattern; color: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !pattern.star) return;
+    const css = c.clientWidth || 64;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = c.height = Math.round(css * dpr);
+    const ctx = c.getContext('2d')!;
+    ctx.clearRect(0, 0, c.width, c.height);
+    // Enough of the pattern to read as a repeat, not a single motif.
+    const units = pattern.star.edge * 4.6;
+    const k = c.width / units;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    drawStarPattern(ctx, pattern.star, 1, { x0: 0, y0: 0, x1: units, y1: units }, color, k, 1);
+  }, [pattern, color]);
+  return <canvas ref={ref} aria-hidden className="absolute inset-0 size-full" />;
+}
+
 function PatternControls({ settings, onChange }: ControlPanelProps) {
-  const pattern = patterns.find(p => p.id === settings.patternId) ?? patterns[0];
+  const pattern = getPattern(settings.patternId);
   return (
     <>
       <div role="radiogroup" aria-label="Pattern" className="grid grid-cols-4 gap-2">
         {patterns.map(p => (
-          <Tile key={p.id} label={p.name} selected={p.id === settings.patternId} onClick={() => onChange({ patternId: p.id })} className="aspect-square bg-ink-800">
+          <Tile key={p.id} label={p.name} selected={p.id === pattern.id} onClick={() => onChange({ patternId: p.id })} className="aspect-square bg-ink-800">
             {p.id === 'none'
               ? <span className="absolute inset-0 grid place-items-center text-fg-3"><Ban {...ICON} /></span>
-              : (
-                <span
-                  className="absolute inset-1.5"
-                  style={{
-                    backgroundColor: p.id === settings.patternId ? settings.patternColor : 'var(--color-fg-2)',
-                    maskImage: p.css,
-                    WebkitMaskImage: p.css,
-                    maskSize: '50%',
-                    WebkitMaskSize: '50%',
-                  }}
-                />
-              )}
+              : <PatternSwatch pattern={p} color={p.id === pattern.id ? settings.patternColor : '#aaa398'} />}
           </Tile>
         ))}
       </div>
@@ -229,27 +239,27 @@ function FrameThumb({ id, selected }: { id: string; selected: boolean }) {
     c.height = Math.round(height * dpr);
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    // Drawn as a close-up (180 units wide instead of 540) so the ornaments read at tile size.
-    const units = 180;
+    // The whole frame on a 3:4 page, with heavier strokes so the ornament reads at tile size.
+    const units = 405;
     const k = c.width / units;
     ctx.setTransform(k, 0, 0, k, 0, 0);
     ctx.clearRect(0, 0, units, c.height / k);
-    drawBorder(ctx, id, selected ? '#d4af37' : '#efe9de', units, c.height / k);
+    drawBorder(ctx, id, selected ? '#d4af37' : '#efe9de', units, c.height / k, { weight: 2.4 });
   }, [id, selected]);
   return <canvas ref={ref} aria-hidden className="absolute inset-0 size-full" />;
 }
 
 function FrameControls({ settings, onChange }: ControlPanelProps) {
-  const border = borderTypes.find(b => b.id === settings.borderType) ?? borderTypes[0];
+  const border = borderTypes.find(b => b.id === frameAlias(settings.borderType)) ?? borderTypes[0];
   return (
     <>
       <Field label="Style" value={border.name}>
         <div role="radiogroup" aria-label="Frame" className="grid grid-cols-4 gap-2">
           {borderTypes.map(b => (
-            <Tile key={b.id} label={b.name} selected={b.id === settings.borderType} onClick={() => onChange({ borderType: b.id })} className="aspect-[3/4] bg-ink-850">
+            <Tile key={b.id} label={b.name} selected={b.id === border.id} onClick={() => onChange({ borderType: b.id })} className="aspect-[3/4] bg-ink-850">
               {b.id === 'none'
                 ? <span className="absolute inset-0 grid place-items-center text-fg-3"><Ban {...ICON} /></span>
-                : <FrameThumb id={b.id} selected={b.id === settings.borderType} />}
+                : <FrameThumb id={b.id} selected={b.id === border.id} />}
             </Tile>
           ))}
         </div>
@@ -324,7 +334,7 @@ export function ControlPanel({ settings, onChange, onLoad }: ControlPanelProps &
       <div className="lg:flex-1 lg:overflow-y-auto enter-stagger">
         <Section
           title="Verse"
-          aside={verse.surah && <span key={verse.id + verse.reference} className="text-xs text-fg-3 animate-[pop_220ms_var(--ease-calm)]"><VerseRef surah={verse.surah} reference={verse.reference} /></span>}
+          aside={verse.surah && <span key={verse.id + verse.reference} className="text-xs text-fg-3 motion-rise"><VerseRef surah={verse.surah} reference={verse.reference} /></span>}
         >
           <VersePicker settings={settings} onChange={onChange} />
         </Section>

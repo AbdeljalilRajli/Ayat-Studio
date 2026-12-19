@@ -81,7 +81,7 @@ export function ColorPicker({ label, color, onChange }: ColorPickerProps) {
           id={id}
           role="dialog"
           aria-label={label}
-          className="fixed z-50 p-3 rounded-xl bg-ink-850 ring-1 ring-fg/10 shadow-[0_12px_32px_rgba(0,0,0,0.45)] animate-[pop_180ms_var(--ease-calm)]"
+          className="fixed z-50 p-3 rounded-xl bg-ink-850 ring-1 ring-fg/10 shadow-[0_12px_32px_rgba(0,0,0,0.45)] motion-pop"
           style={{ top: pos.top, left: pos.left, width: POPOVER_WIDTH }}
         >
           <div className="grid grid-cols-6 gap-2">

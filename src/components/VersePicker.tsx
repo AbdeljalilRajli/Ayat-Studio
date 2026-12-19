@@ -157,7 +157,7 @@ export function VersePicker({ settings, onChange }: VersePickerProps) {
       )}
 
       {isCustom && (
-        <div className="flex flex-col gap-3 animate-[pop_220ms_var(--ease-calm)]">
+        <div className="flex flex-col gap-3 motion-rise">
           <Field label="Arabic" htmlFor="custom-arabic">
             <textarea
               id="custom-arabic"

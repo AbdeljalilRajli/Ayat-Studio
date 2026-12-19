@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Scene } from '../state/settings';
 import { drawScene, prepareScene } from '../render/renderWallpaper';
-import { DURATION, EASE_CALM, prefersReducedMotion } from '../lib/motion';
+import { DURATION, EASE, prefersReducedMotion } from '../lib/motion';
 
 interface WallpaperCanvasProps {
   scene: Scene;
@@ -40,7 +40,7 @@ export function WallpaperCanvas({ scene, width, height, label, className, style 
     const requestedAt = performance.now();
 
     // Stale async renders are dropped, so fast slider drags never paint out of order.
-    prepareScene(scene, pw, ph).then(assets => {
+    prepareScene(scene).then(assets => {
       if (id !== renderId.current) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
@@ -61,7 +61,8 @@ export function WallpaperCanvas({ scene, width, height, label, className, style 
         ghost.getContext('2d')?.drawImage(canvas, 0, 0);
         const anim = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
           duration: DURATION.crossfade,
-          easing: EASE_CALM,
+          // A ground change, not a landing: a soft S-curve, as colour ramps are in film.
+          easing: EASE.softInOut,
           fill: 'forwards',
         });
         fade.current = anim;

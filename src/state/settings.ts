@@ -1,6 +1,7 @@
 import type { Verse } from '../data/verses';
 import { featuredVerses } from '../data/featured';
-import { patterns, patternSrc } from '../data/patterns';
+import { getPattern } from '../data/patterns';
+import type { StarPattern } from '../render/geometry';
 import { gradients } from '../data/gradients';
 import { textGradients } from '../data/textGradients';
 import { fontStack, type FontFamily } from '../data/fonts';
@@ -82,7 +83,7 @@ export const defaultSettings: WallpaperSettings = {
   referenceStyle: 'plain',
   clockSpace: false,
 
-  borderType: 'ornate-corners',
+  borderType: 'corners',
   formatId: 'story',
 };
 
@@ -111,7 +112,7 @@ export interface Scene {
   };
   /** 0–1 film grain over everything below the text. */
   grain: number;
-  pattern: { src: string; color: string; opacity: number; scale: number; rotation: number } | null;
+  pattern: { star: StarPattern; color: string; opacity: number; scale: number; rotation: number } | null;
   vignette: number;
   text: {
     fontFamily: string;
@@ -137,8 +138,7 @@ export function currentVerse(s: WallpaperSettings): Verse {
 
 export function resolveScene(s: WallpaperSettings): Scene {
   const gradient = gradients.find(g => g.id === s.gradientId) ?? gradients[0];
-  const pattern = patterns.find(p => p.id === s.patternId) ?? patterns[0];
-  const src = patternSrc(pattern);
+  const pattern = getPattern(s.patternId);
   const textGradient = textGradients.find(g => g.id === s.textGradientId) ?? textGradients[0];
 
   return {
@@ -151,8 +151,8 @@ export function resolveScene(s: WallpaperSettings): Scene {
       dim: s.backgroundImage ? s.imageDim / 100 : 0,
     },
     grain: s.grain / 100,
-    pattern: src
-      ? { src, color: s.patternColor, opacity: s.patternOpacity / 100, scale: s.patternScale / 100, rotation: s.patternRotation }
+    pattern: pattern.star
+      ? { star: pattern.star, color: s.patternColor, opacity: s.patternOpacity / 100, scale: s.patternScale / 100, rotation: s.patternRotation }
       : null,
     vignette: s.vignette / 100,
     text: {

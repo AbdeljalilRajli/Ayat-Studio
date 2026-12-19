@@ -25,12 +25,12 @@ export const presets: Preset[] = [
   {
     id: 'emerald',
     name: 'Emerald',
-    look: { ...base, backgroundMode: 'gradient', gradientId: 'emerald-night', patternId: 'islamic', patternOpacity: 22, patternColor: '#d4af37', vignette: 50, fontFamily: 'Amiri', fontSize: 48, textColor: 'gold', borderType: 'ornate-corners' },
+    look: { ...base, backgroundMode: 'gradient', gradientId: 'emerald-night', patternId: 'khatam', patternOpacity: 22, patternColor: '#d4af37', vignette: 50, fontFamily: 'Amiri', fontSize: 48, textColor: 'gold', borderType: 'corners' },
   },
   {
     id: 'night-prayer',
     name: 'Night prayer',
-    look: { ...base, backgroundMode: 'gradient', gradientId: 'midnight-oasis', patternId: 'geometry', patternOpacity: 16, patternColor: '#d4af37', patternScale: 140, vignette: 65, fontFamily: 'Scheherazade', fontSize: 52, textColor: 'gold', borderType: 'mihrab-frame', textPosition: 58 },
+    look: { ...base, backgroundMode: 'gradient', gradientId: 'midnight-oasis', patternId: 'rosette', patternOpacity: 16, patternColor: '#d4af37', patternScale: 120, vignette: 65, fontFamily: 'Scheherazade', fontSize: 52, textColor: 'gold', borderType: 'mihrab', textPosition: 58 },
   },
   {
     id: 'mushaf',
@@ -40,22 +40,22 @@ export const presets: Preset[] = [
   {
     id: 'ink-gold',
     name: 'Ink and gold',
-    look: { ...base, backgroundMode: 'solid', backgroundColor: '#0f0f10', vignette: 30, grain: 18, fontFamily: 'Ruwudu', fontSize: 56, textColor: 'gradient', textGradientId: 'gold', borderType: 'safavid-stars' },
+    look: { ...base, backgroundMode: 'solid', backgroundColor: '#0f0f10', vignette: 30, grain: 18, fontFamily: 'Ruwudu', fontSize: 56, textColor: 'gradient', textGradientId: 'gold', borderType: 'medallion' },
   },
   {
     id: 'andalus',
     name: 'Andalus',
-    look: { ...base, backgroundMode: 'gradient', gradientId: 'desert-slate', patternId: 'window', patternOpacity: 26, patternColor: '#d4af37', patternScale: 120, vignette: 55, fontFamily: 'Reem Kufi', fontSize: 44, textColor: 'gold', borderType: 'andalusian' },
+    look: { ...base, backgroundMode: 'gradient', gradientId: 'desert-slate', patternId: 'star-net', patternOpacity: 26, patternColor: '#d4af37', patternScale: 110, vignette: 55, fontFamily: 'Reem Kufi', fontSize: 44, textColor: 'gold', borderType: 'horseshoe' },
   },
   {
     id: 'zellige',
     name: 'Zellige',
-    look: { ...base, backgroundMode: 'solid', backgroundColor: '#134e4a', patternId: 'patterns', patternOpacity: 34, patternColor: '#f0e68c', patternScale: 80, vignette: 45, fontFamily: 'Noto Naskh', fontSize: 46, textColor: 'white', borderType: 'moroccan' },
+    look: { ...base, backgroundMode: 'solid', backgroundColor: '#134e4a', patternId: 'zellige', patternOpacity: 34, patternColor: '#f0e68c', patternScale: 90, vignette: 45, fontFamily: 'Noto Naskh', fontSize: 46, textColor: 'white', borderType: 'band' },
   },
   {
     id: 'ramadan',
     name: 'Ramadan',
-    look: { ...base, backgroundMode: 'solid', backgroundColor: '#1b1026', patternId: 'ramadan', patternOpacity: 18, patternColor: '#e0bfb8', vignette: 55, fontFamily: 'Lateef', fontSize: 64, textColor: 'gradient', textGradientId: 'rose-gold', borderType: 'crescent-chain' },
+    look: { ...base, backgroundMode: 'solid', backgroundColor: '#1b1026', patternId: 'six-stars', patternOpacity: 18, patternColor: '#e0bfb8', vignette: 55, fontFamily: 'Lateef', fontSize: 64, textColor: 'gradient', textGradientId: 'rose-gold', borderType: 'lobed' },
   },
   {
     id: 'quiet',

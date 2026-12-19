@@ -24,8 +24,12 @@
   --color-gold-hover: #ddbb4d;
 
   /* Motion: one curve for arriving and responding, one for travelling between two places (see src/lib/motion.ts). */
-  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);   /* hover and press feedback */
+  --ease-soft-land: cubic-bezier(0.33, 1, 0.68, 1); /* softLand: text, panels, things landing */
+  --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);        /* snapSettle: the hero and quick UI arrivals */
+  --ease-glide: cubic-bezier(0.5, 1, 0.89, 1);       /* glide: an indicator moving between rests */
+  --ease-soft-in-out: cubic-bezier(0.37, 0, 0.63, 1);/* softInOut: colour and ground changes */
+  --ease-accel-exit: cubic-bezier(0.32, 0, 0.67, 0); /* accelExit: anything leaving */
 }
 
 :root {
@@ -105,27 +109,86 @@ input[type="range"].slider:focus-visible {
   outline-offset: 4px;
 }
 
-/* Menus and popovers fade and rise a few pixels from where they open. */
+/*
+ * Motion, after the measurements in motionmaxxing (53 professional motion pieces,
+ * 4,288 moves): things land decelerating and leave accelerating; they arrive by
+ * moving, with opacity only as a quick helper; nothing grows from zero; siblings
+ * start 1-3 frames apart; overshoot is rare and late. At 30 fps, 1 frame = 33 ms.
+ */
+
+/* Popovers drop a few pixels out of the control that opened them (snapSettle, 6 f). */
 @keyframes pop {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(-6px); }
+  50% { opacity: 1; }
   to { opacity: 1; transform: none; }
 }
+.motion-pop { animation: pop 220ms var(--ease-snap) both; }
 
-/* The stage settles in once on load. */
-@keyframes settle {
+/* Content that appears in place rises into it (softLand, 9 f; opacity done by half-way). */
+@keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
+  50% { opacity: 1; }
   to { opacity: 1; transform: none; }
 }
+.motion-rise { animation: rise 300ms var(--ease-soft-land) both; }
 
-/* The one entrance on load: panel sections rise in, a few frames apart, top to bottom. */
-.enter-stagger > section {
-  animation: settle 400ms var(--ease-calm) both;
+/* The device lands: decelerating from slightly larger than life, never from zero (snapSettle, 16 f). */
+@keyframes arrive {
+  from { opacity: 0; transform: scale(1.045) translateY(-6px); }
+  35% { opacity: 1; }
+  to { opacity: 1; transform: none; }
 }
-.enter-stagger > section:nth-child(2) { animation-delay: 40ms; }
-.enter-stagger > section:nth-child(3) { animation-delay: 80ms; }
-.enter-stagger > section:nth-child(4) { animation-delay: 120ms; }
-.enter-stagger > section:nth-child(5) { animation-delay: 160ms; }
-.enter-stagger > section:nth-child(n + 6) { animation-delay: 200ms; }
+.motion-arrive { animation: arrive 540ms var(--ease-snap) both; }
+
+/* The one overshoot in the app: a late lean past the mark and back (popOver, peak 1.08 at 72%). */
+@keyframes lean {
+  0% { transform: scale(0.86); }
+  72% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+.motion-lean { animation: lean 460ms var(--ease-soft-in-out) both; }
+
+/* Panel sections on load: uneven 3,2,2,2-frame gaps, each move long enough for the tails to overlap. */
+.enter-stagger > section { animation: rise 400ms var(--ease-soft-land) both; }
+.enter-stagger > section:nth-child(2) { animation-delay: 100ms; }
+.enter-stagger > section:nth-child(3) { animation-delay: 166ms; }
+.enter-stagger > section:nth-child(4) { animation-delay: 233ms; }
+.enter-stagger > section:nth-child(5) { animation-delay: 300ms; }
+.enter-stagger > section:nth-child(n + 6) { animation-delay: 333ms; }
+
+/* Tiles cascade in one frame apart, like a tile wall being laid. */
+.cascade > * { animation: rise 360ms var(--ease-soft-land) both; }
+.cascade > :nth-child(2) { animation-delay: 33ms; }
+.cascade > :nth-child(3) { animation-delay: 66ms; }
+.cascade > :nth-child(4) { animation-delay: 99ms; }
+.cascade > :nth-child(5) { animation-delay: 132ms; }
+.cascade > :nth-child(6) { animation-delay: 165ms; }
+.cascade > :nth-child(7) { animation-delay: 198ms; }
+.cascade > :nth-child(8) { animation-delay: 231ms; }
+.cascade > :nth-child(9) { animation-delay: 264ms; }
+.cascade > :nth-child(10) { animation-delay: 297ms; }
+.cascade > :nth-child(11) { animation-delay: 330ms; }
+.cascade > :nth-child(12) { animation-delay: 363ms; }
+
+/*
+ * Preview-only screen furniture (lock-screen clock, menu bar, dock). Arriving, each piece
+ * lands from its edge on softLand while opacity ramps linearly; leaving, it accelerates
+ * back out. Set --from on each piece to the offset it travels.
+ */
+.screen-ui, .screen-ui .slide {
+  transition-property: opacity, transform;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-accel-exit);
+}
+.screen-ui { opacity: 0; }
+.screen-ui .slide { transform: translateY(var(--from, 0)); }
+.screen-ui[data-show="true"] { opacity: 1; transition-timing-function: linear; }
+.screen-ui[data-show="true"] .slide {
+  transform: none;
+  transition-duration: 420ms;
+  transition-timing-function: var(--ease-soft-land);
+  transition-delay: var(--delay, 0ms);
+}
 
 /* Arabic never takes letter spacing. */
 [lang="ar"] {
@@ -139,5 +202,6 @@ input[type="range"].slider:focus-visible {
     transition-duration: 0ms !important;
     animation-duration: 0ms !important;
     animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
   }
 }
